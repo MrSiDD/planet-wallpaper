@@ -7,5 +7,5 @@ if [ -z "${PLANET_NO_AGENT:-}" ]; then
   rm -f "$HOME/Library/LaunchAgents/local.planetwallpaper.plist"
 fi
 # only delete a folder that really is an installation
-if [ -x "$APP/switcher" ]; then rm -rf "$APP"; fi
+if [ -x "$APP/Planet Wallpaper Switcher" ] || [ -x "$APP/switcher" ]; then rm -rf "$APP"; fi
 echo "Removed. Pick a new wallpaper in System Settings > Wallpaper."

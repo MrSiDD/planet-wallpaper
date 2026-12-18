@@ -29,8 +29,8 @@ With Apple's command line tools installed (`xcode-select --install`), run `bash 
 
 ```sh
 APP="$HOME/Library/Application Support/PlanetWallpaper"
-"$APP/switcher" --next    # another world now
-"$APP/switcher" --fetch   # look for a new photo now
+"$APP/Planet Wallpaper Switcher" --next    # another world now
+"$APP/Planet Wallpaper Switcher" --fetch   # look for a new photo now
 ```
 
 After changing your main screen, uninstall and install again (or run `bash install.sh`) to redraw the pictures at its size.

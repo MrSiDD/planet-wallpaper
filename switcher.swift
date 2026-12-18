@@ -120,6 +120,7 @@ func advance(_ s: inout State, _ all: [String]) {
 
 
 // ---- The double-click app. It copies this program to Application Support and runs it from there. ----
+let programName = "Planet Wallpaper Switcher" // the name macOS shows for the background task
 let appDir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PLANET_DIR"]
   ?? NSHomeDirectory() + "/Library/Application Support/PlanetWallpaper")
 let agentFile = URL(fileURLWithPath: NSHomeDirectory() + "/Library/LaunchAgents/local.planetwallpaper.plist")
@@ -135,7 +136,7 @@ struct Problem: LocalizedError { let errorDescription: String? }
 }
 
 func copyProgram() throws {
-  let target = appDir.appendingPathComponent("switcher")
+  let target = appDir.appendingPathComponent(programName)
   try FileManager.default.createDirectory(at: appDir, withIntermediateDirectories: true)
   try? FileManager.default.removeItem(at: target)
   try FileManager.default.copyItem(at: Bundle.main.executableURL!, to: target)
@@ -158,8 +159,9 @@ func install(_ progress: (String) -> Void) throws {
   }
   progress("Drawing the wallpapers")
   try copyProgram()
-  let program = appDir.appendingPathComponent("switcher").path
+  let program = appDir.appendingPathComponent(programName).path
   if try run(program, ["--build", tmp.path]) != 0 { throw Problem(errorDescription: "Could not draw the wallpapers.") }
+  try? fm.removeItem(at: appDir.appendingPathComponent("switcher")) // its name in 1.0
   if noAgent { return }
   let store = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/com.apple.wallpaper/Store/Index.plist")
   try? fm.copyItem(at: store, to: appDir.appendingPathComponent("previous-wallpaper-backup.plist")) // kept from the first install
@@ -182,7 +184,7 @@ func uninstall() throws {
     try? fm.removeItem(at: agentFile)
   }
   // only delete a folder that really is an installation
-  if fm.fileExists(atPath: appDir.appendingPathComponent("switcher").path) { try fm.removeItem(at: appDir) }
+  if [programName, "switcher"].contains(where: { fm.fileExists(atPath: appDir.appendingPathComponent($0).path) }) { try fm.removeItem(at: appDir) }
 }
 
 func ask(_ title: String, _ text: String, _ buttons: [String]) -> Int {
@@ -214,7 +216,7 @@ func installWithWindow() {
 
 func runApp() {
   NSApplication.shared.setActivationPolicy(.regular)
-  let program = appDir.appendingPathComponent("switcher")
+  let program = appDir.appendingPathComponent(programName)
   if !FileManager.default.fileExists(atPath: agentFile.path) || !FileManager.default.fileExists(atPath: program.path) {
     if ask("Install Planet Wallpaper?", "A different world as your wallpaper every 2 hours. It downloads about 25 MB of photos from NASA and runs quietly in the background.", ["Install", "Cancel"]) == 0 {
       installWithWindow()

@@ -26,8 +26,9 @@ done
 
 echo "Building..."
 mkdir -p "$APP"
-xcrun swiftc -O -o "$APP/switcher" "$SRC/switcher.swift"
-"$APP/switcher" --build "$TMP"
+xcrun swiftc -O -o "$APP/Planet Wallpaper Switcher" "$SRC/switcher.swift"
+"$APP/Planet Wallpaper Switcher" --build "$TMP"
+rm -f "$APP/switcher" # its name in 1.0
 cp "$SRC/uninstall.sh" "$APP/"
 
 if [ -n "${PLANET_NO_AGENT:-}" ]; then echo "Built in $APP (not activated)."; exit 0; fi
@@ -44,7 +45,7 @@ cat > "$PLIST" <<PL
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>local.planetwallpaper</string>
-<key>ProgramArguments</key><array><string>$APP/switcher</string></array>
+<key>ProgramArguments</key><array><string>$APP/Planet Wallpaper Switcher</string></array>
 <key>RunAtLoad</key><true/>
 <key>StartInterval</key><integer>300</integer>
 <key>StandardOutPath</key><string>$APP/log.txt</string>
