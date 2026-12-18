@@ -34,7 +34,8 @@ With Apple's command line tools installed (`xcode-select --install`), run `bash 
    PCs with **Smart App Control** turned on block unsigned programs, with no way around it for this one.
 3. Click **Install**.
 
-Open it again to skip to the next world or to uninstall. No admin rights needed. It lives in
+Open it again to skip to the next picture, switch between the solar system and deep space, or uninstall.
+No admin rights needed. It lives in
 `%LOCALAPPDATA%\PlanetWallpaper` (with `log.txt`) and runs as the scheduled task "Planet Wallpaper (your name)".
 It updates itself like the Mac version. To build it yourself, run `powershell -ExecutionPolicy Bypass -File windows\build.ps1`;
 a build made that way calls itself version 0.0 and will move to the latest release.
