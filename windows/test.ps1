@@ -50,16 +50,6 @@ try {
   }
 
   Check (@(Get-ChildItem "$app\deep\*.jpg").Count -eq 22) "22 deep space pictures"
-  foreach ($f in Get-ChildItem "$app\deep\*.jpg") {
-    # no black bars: each side has something other than pure black somewhere along it
-    $b = New-Object Drawing.Bitmap $f.FullName
-    $covered = $true
-    foreach ($x in 2, ($b.Width - 3)) {
-      $covered = $covered -and [bool](0..99 | Where-Object { $c = $b.GetPixel($x, [int]($_ * ($b.Height - 1) / 99)); ($c.R + $c.G + $c.B) -gt 6 } | Select-Object -First 1)
-    }
-    Check $covered "$($f.Name) covers the screen"
-    $b.Dispose()
-  }
   Run $installed '--deep'
   Check ((Get-ItemProperty $desktop).WallPaper -like "$app\deep\*") "switched to deep space"
   Run $installed '--next'

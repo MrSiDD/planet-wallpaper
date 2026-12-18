@@ -472,6 +472,12 @@ if args.contains("--selftest") {
   precondition(safeId("PIA03606") && safeId("carina_nebula") && !safeId("../x") && !safeId("a/b"), "picture ids")
   let test = Data("planet-wallpaper selftest".utf8), signature = Data(base64Encoded: releaseKeyTest)!
   precondition(signedByMaintainer(test, signature) && !signedByMaintainer(test + [0], signature), "release signature check")
+  // a tall white picture must still cover the whole screen
+  let white = ctx(100, 300); white.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); white.fill(CGRect(x: 0, y: 0, width: 100, height: 300))
+  let drawn = NSBitmapImageRep(data: composeDeep(Deep(id: "t", url: "", name: "t", credit: "t", trim: 0), white.makeImage()!)!)!
+  for (x, y) in [(1, 1), (W - 2, 1), (1, H - 2), (W - 2, H - 2)] {
+    precondition(drawn.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!.redComponent > 0.9, "deep space picture leaves a bar")
+  }
   print("selftest ok"); exit(0)
 }
 if args.contains("--update") {

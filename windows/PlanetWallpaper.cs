@@ -1106,6 +1106,16 @@ static class Planet
         var signature = Convert.FromBase64String(ReleaseKeyTest);
         if (!SignedByMaintainer(test, signature) || SignedByMaintainer(test.Concat(new byte[] { 0 }).ToArray(), signature))
         { Console.Error.WriteLine("release signature check"); return 1; }
+        // a tall white picture must still cover the whole screen
+        var screen = ScreenSize();
+        using (var white = new Bitmap(100, 300, PixelFormat.Format32bppArgb))
+        {
+            using (var g = Graphics.FromImage(white)) g.Clear(Color.White);
+            using (var stream = new MemoryStream(ComposeDeep(new Deep("t", "", "t", "t", 0), white, screen)))
+            using (var drawn = new Bitmap(stream))
+                foreach (var p in new[] { new Point(1, 1), new Point(screen.Width - 2, 1), new Point(1, screen.Height - 2), new Point(screen.Width - 2, screen.Height - 2) })
+                    if (drawn.GetPixel(p.X, p.Y).R < 230) { Console.Error.WriteLine("deep space picture leaves a bar"); return 1; }
+        }
         Console.WriteLine("selftest ok, version " + AppVersion);
         return 0;
     }
