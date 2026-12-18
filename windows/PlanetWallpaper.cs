@@ -86,8 +86,8 @@ static class Planet
         new Deep("weic2330a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2330a.jpg", "Cassiopeia A · Webb", "NASA, ESA, CSA, STScI, D. Milisavljevic, T. Temim, I. De Looze", 0),
         new Deep("roman-carina", "https://stsci-opo.org/STScI-01M8XXBV6589HK6PDE6W0Q163B.jpg", "Carina Nebula · Roman", "NASA, STScI, Caltech/IPAC", 0.09),
         new Deep("roman-orion", "https://stsci-opo.org/STScI-01M8YFKNC2ZEW1SD0AXWSVYMD4.jpg", "Orion Nebula · Roman", "NASA, STScI, Caltech/IPAC", 0),
-        new Deep("roman-fornax", "https://stsci-opo.org/STScI-01M8Y2ZAZZD6E7TYB794ZE8H14.jpg", "Fornax A · Roman", "NASA, STScI, Caltech/IPAC", 0.1),
-        new Deep("roman-abell", "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", "Abell 3128 · Roman", "NASA, Caltech/IPAC, STScI", 0.1),
+        new Deep("roman-fornax", "https://stsci-opo.org/STScI-01M8Y2ZAZZD6E7TYB794ZE8H14.jpg", "Fornax A · Roman", "NASA, STScI, Caltech/IPAC", 0.16),
+        new Deep("roman-abell", "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", "Abell 3128 · Roman", "NASA, Caltech/IPAC, STScI", 0.16),
     };
 
     static readonly TimeSpan Interval = TimeSpan.FromHours(2);

@@ -96,8 +96,8 @@ let deepSpace = [
   Deep(id: "weic2330a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2330a.jpg", name: "Cassiopeia A · Webb", credit: "NASA, ESA, CSA, STScI, D. Milisavljevic, T. Temim, I. De Looze", trim: 0),
   Deep(id: "roman-carina", url: "https://stsci-opo.org/STScI-01M8XXBV6589HK6PDE6W0Q163B.jpg", name: "Carina Nebula · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0.09),
   Deep(id: "roman-orion", url: "https://stsci-opo.org/STScI-01M8YFKNC2ZEW1SD0AXWSVYMD4.jpg", name: "Orion Nebula · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0),
-  Deep(id: "roman-fornax", url: "https://stsci-opo.org/STScI-01M8Y2ZAZZD6E7TYB794ZE8H14.jpg", name: "Fornax A · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0.1),
-  Deep(id: "roman-abell", url: "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", name: "Abell 3128 · Roman", credit: "NASA, Caltech/IPAC, STScI", trim: 0.1),
+  Deep(id: "roman-fornax", url: "https://stsci-opo.org/STScI-01M8Y2ZAZZD6E7TYB794ZE8H14.jpg", name: "Fornax A · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0.16),
+  Deep(id: "roman-abell", url: "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", name: "Abell 3128 · Roman", credit: "NASA, Caltech/IPAC, STScI", trim: 0.16),
 ]
 
 // Always covers the whole screen; what does not fit is cut off evenly on both sides.
