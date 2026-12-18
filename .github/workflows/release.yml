@@ -9,8 +9,17 @@ jobs:
   mac:
     runs-on: macos-15-intel
     steps:
-      # plain git: actions/checkout failed on this SHA-256 repository
-      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+      - name: get the code
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          # plain git: actions/checkout failed on this SHA-256 repository. The header is not saved in the clone.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          for try in 1 2 3 4; do
+            out=$(git -c "http.extraHeader=$auth" clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" . 2>&1) && exit 0
+            echo "::warning::clone failed: $out"; sleep 20
+          done
+          exit 1
       - run: VERSION="${GITHUB_REF_NAME#v}" bash build-app.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -19,7 +28,19 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - run: git clone --depth 1 --branch "$env:GITHUB_REF_NAME" "https://github.com/$env:GITHUB_REPOSITORY.git" .
+      - name: get the code
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          # plain git: actions/checkout failed on this SHA-256 repository. The header is not saved in the clone.
+          $auth = "AUTHORIZATION: basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          foreach ($try in 1..4) {
+            $out = git -c "http.extraHeader=$auth" clone --depth 1 --branch "$env:GITHUB_REF_NAME" "https://github.com/$env:GITHUB_REPOSITORY.git" . 2>&1
+            if ($LASTEXITCODE -eq 0) { break }
+            Write-Host "::warning::clone failed: $out"
+            Start-Sleep 20
+          }
+          exit $LASTEXITCODE
       - run: |
           $env:VERSION = $env:GITHUB_REF_NAME.TrimStart('v')
           powershell -ExecutionPolicy Bypass -File windows/build.ps1
