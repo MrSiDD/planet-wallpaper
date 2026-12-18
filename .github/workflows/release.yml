@@ -1,0 +1,19 @@
+# Pushing a tag such as v1.0 builds the app and publishes it as a release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: VERSION="${GITHUB_REF_NAME#v}" bash build-app.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/Planet-Wallpaper.zip \
+            --title "Planet Wallpaper ${GITHUB_REF_NAME#v}" \
+            --notes "Needs macOS 13 or later. Unzip, move the app to Applications and open it. It is not notarized: the first time, allow it with System Settings > Privacy & Security > Open Anyway."

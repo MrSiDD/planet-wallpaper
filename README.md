@@ -1,0 +1,63 @@
+# Planet Wallpaper
+
+A macOS wallpaper that shows a different world every 2 hours, in random order, using real NASA photos.
+
+![Saturn](docs/preview.jpg)
+
+- 12 worlds: the Sun, the 8 planets, the Moon, Pluto and Titan. All appear before any repeats.
+- Once a week it may swap one world's picture for another photo from NASA's image library.
+- A small background task checks every 5 minutes. No menu bar icon, no admin rights.
+
+## Install
+
+Needs macOS 13 or later.
+
+1. Download `Planet-Wallpaper.zip` from the [Releases page](https://github.com/MrSiDD/planet-wallpaper/releases/latest) and unzip it.
+2. Drag **Planet Wallpaper** to Applications and open it.
+3. The app is not notarized by Apple, so the first time macOS blocks it. Open
+   **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+4. Click **Install**.
+
+Open the app again to skip to the next world or to uninstall.
+
+### Or build it yourself
+
+With Apple's command line tools installed (`xcode-select --install`), run `bash install.sh` in this folder.
+`bash build-app.sh` makes the app zip for a release.
+
+## Use
+
+```sh
+APP="$HOME/Library/Application Support/PlanetWallpaper"
+"$APP/switcher" --next    # another world now
+"$APP/switcher" --fetch   # look for a new photo now
+```
+
+After changing your main screen, uninstall and install again (or run `bash install.sh`) to redraw the pictures at its size.
+Newly fetched photos are kept; delete `images/Name@ID.jpg` to go back to the original.
+
+## Uninstall
+
+```sh
+bash uninstall.sh
+```
+
+## Privacy
+
+It contacts only NASA's image servers, to download photos.
+
+## Credits
+
+Photos come from [images.nasa.gov](https://images.nasa.gov) and belong to their credited creators; see
+[NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).
+This project is not affiliated with or endorsed by NASA.
+
+The weekly search filters pictures automatically, so an odd or color-enhanced one can slip through.
+
+## Update
+
+Open your installed app and choose **Uninstall**, then open the new version and choose **Install**.
+
+## License
+
+[MIT](LICENSE) for the code. The photos are not part of this repository.
