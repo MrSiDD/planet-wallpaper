@@ -1,4 +1,7 @@
 import AppKit
+import CryptoKit
+
+let appVersion = "dev" // build-app.sh puts the release number here
 
 // Wallpapers are drawn at the main screen's pixel size (PLANET_SIZE=1920x1080 overrides it).
 let size: (Int, Int) = {
@@ -119,6 +122,52 @@ func advance(_ s: inout State, _ all: [String]) {
 }
 
 
+// ---- Self-update: once a day the background program looks for a newer GitHub release. ----
+func newer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
+
+// Replaces the program in `home` with the one from the latest release. Returns the new version, or nil if current.
+func selfUpdate(_ home: URL) throws -> String? {
+  if appVersion == "dev" { return nil } // built from source with install.sh
+  let fm = FileManager.default
+  guard let answer = get("https://api.github.com/repos/MrSiDD/planet-wallpaper/releases/latest"),
+    let release = try JSONSerialization.jsonObject(with: answer) as? [String: Any],
+    let tag = release["tag_name"] as? String, let assets = release["assets"] as? [[String: Any]]
+  else { throw Problem(errorDescription: "Could not ask GitHub for the latest release.") }
+  let version = String(tag.drop(while: { $0 == "v" }))
+  if !newer(version, than: appVersion) { return nil }
+  guard let asset = assets.first(where: { $0["name"] as? String == "Planet-Wallpaper.zip" }),
+    let link = asset["browser_download_url"] as? String, let digest = asset["digest"] as? String,
+    let zip = get(link)
+  else { throw Problem(errorDescription: "Could not download version \(version).") }
+  if digest != "sha256:" + SHA256.hash(data: zip).map({ String(format: "%02x", $0) }).joined() {
+    throw Problem(errorDescription: "The download of \(version) is damaged.")
+  }
+  let tmp = fm.temporaryDirectory.appendingPathComponent("planet-update-" + UUID().uuidString)
+  try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+  defer { try? fm.removeItem(at: tmp) }
+  let archive = tmp.appendingPathComponent("update.zip")
+  try zip.write(to: archive)
+  let bundle = tmp.appendingPathComponent("Planet Wallpaper.app")
+  if try run("/usr/bin/ditto", ["-x", "-k", archive.path, tmp.path]) != 0
+    || run("/usr/bin/codesign", ["--verify", "--strict", bundle.path]) != 0 {
+    throw Problem(errorDescription: "Version \(version) did not pass the signature check.")
+  }
+  // try the new program next to the old one, and only then swap them
+  let next = home.appendingPathComponent(programName + ".new")
+  defer { try? fm.removeItem(at: next) }
+  try? fm.removeItem(at: next)
+  try fm.copyItem(at: bundle.appendingPathComponent("Contents/MacOS/PlanetWallpaper"), to: next)
+  removexattr(next.path, "com.apple.quarantine", 0)
+  if try run("/usr/bin/codesign", ["--force", "--sign", "-", next.path]) != 0 || run(next.path, ["--selftest"]) != 0 {
+    throw Problem(errorDescription: "Version \(version) does not run on this Mac.")
+  }
+  if rename(next.path, home.appendingPathComponent(programName).path) != 0 {
+    throw Problem(errorDescription: "Could not replace the program.")
+  }
+  try version.write(to: home.appendingPathComponent("version"), atomically: true, encoding: .utf8)
+  return version
+}
+
 // ---- The double-click app. It copies this program to Application Support and runs it from there. ----
 let programName = "Planet Wallpaper Switcher" // the name macOS shows for the background task
 let appDir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PLANET_DIR"]
@@ -142,6 +191,8 @@ func copyProgram() throws {
   try FileManager.default.copyItem(at: Bundle.main.executableURL!, to: target)
   removexattr(target.path, "com.apple.quarantine", 0) // the user has already approved the app
   try run("/usr/bin/codesign", ["--force", "--sign", "-", target.path])
+  try appVersion.write(to: appDir.appendingPathComponent("version"), atomically: true, encoding: .utf8)
+  try? FileManager.default.removeItem(at: appDir.appendingPathComponent("switcher")) // its name in 1.0
 }
 
 func install(_ progress: (String) -> Void) throws {
@@ -161,10 +212,15 @@ func install(_ progress: (String) -> Void) throws {
   try copyProgram()
   let program = appDir.appendingPathComponent(programName).path
   if try run(program, ["--build", tmp.path]) != 0 { throw Problem(errorDescription: "Could not draw the wallpapers.") }
-  try? fm.removeItem(at: appDir.appendingPathComponent("switcher")) // its name in 1.0
   if noAgent { return }
   let store = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/com.apple.wallpaper/Store/Index.plist")
   try? fm.copyItem(at: store, to: appDir.appendingPathComponent("previous-wallpaper-backup.plist")) // kept from the first install
+  try activate()
+}
+
+func activate() throws {
+  let fm = FileManager.default
+  let program = appDir.appendingPathComponent(programName).path
   let log = appDir.appendingPathComponent("log.txt").path
   let agent: [String: Any] = ["Label": "local.planetwallpaper", "ProgramArguments": [program], "RunAtLoad": true,
     "StartInterval": 300, "StandardOutPath": log, "StandardErrorPath": log]
@@ -175,6 +231,16 @@ func install(_ progress: (String) -> Void) throws {
   if try run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", agentFile.path]) != 0 {
     throw Problem(errorDescription: "The background task could not be started. Restart your Mac and open the app again.")
   }
+}
+
+// An older installation is brought up to this app's version. The pictures and the rotation stay.
+func upgradeIfOlder() throws {
+  let fm = FileManager.default
+  let installed = (try? String(contentsOf: appDir.appendingPathComponent("version"), encoding: .utf8)) ?? "1.1"
+  let old = !fm.fileExists(atPath: appDir.appendingPathComponent(programName).path)
+  if !old && !(installed == "dev" || newer(appVersion, than: installed)) { return }
+  try copyProgram()
+  if !noAgent { try activate() }
 }
 
 func uninstall() throws {
@@ -217,13 +283,16 @@ func installWithWindow() {
 func runApp() {
   NSApplication.shared.setActivationPolicy(.regular)
   let program = appDir.appendingPathComponent(programName)
-  if !FileManager.default.fileExists(atPath: agentFile.path) || !FileManager.default.fileExists(atPath: program.path) {
+  let has = { (name: String) in FileManager.default.fileExists(atPath: appDir.appendingPathComponent(name).path) }
+  if !FileManager.default.fileExists(atPath: agentFile.path) || !(has(programName) || has("switcher")) {
     if ask("Install Planet Wallpaper?", "A different world as your wallpaper every 2 hours. It downloads about 25 MB of photos from NASA and runs quietly in the background.", ["Install", "Cancel"]) == 0 {
       installWithWindow()
     }
     return
   }
-  switch ask("Planet Wallpaper is running", "A new world appears every 2 hours.", ["Next World", "Close", "Uninstall"]) {
+  do { try upgradeIfOlder() } catch { _ = ask("Could not update", error.localizedDescription, ["OK"]) }
+  let installed = (try? String(contentsOf: appDir.appendingPathComponent("version"), encoding: .utf8)) ?? appVersion
+  switch ask("Planet Wallpaper is running", "A new world appears every 2 hours. Version \(installed), updated automatically.", ["Next World", "Close", "Uninstall"]) {
   case 0:
     do { try run(program.path, ["--next"]) } catch { _ = ask("Could not change the wallpaper", error.localizedDescription, ["OK"]) }
   case 2:
@@ -240,6 +309,7 @@ if Bundle.main.bundlePath.hasSuffix(".app") {
   do {
     if CommandLine.arguments.contains("--app-install") { try install { print($0) } }
     else if CommandLine.arguments.contains("--app-uninstall") { try uninstall() }
+    else if CommandLine.arguments.contains("--app-upgrade") { try upgradeIfOlder() }
     else { runApp() }
   } catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
   exit(0)
@@ -247,6 +317,11 @@ if Bundle.main.bundlePath.hasSuffix(".app") {
 
 let args = CommandLine.arguments
 func say(_ s: String) { print("\(Date()): \(s)"); fflush(stdout) }
+if args.contains("--update") {
+  do { say(try selfUpdate(home).map { "updated to \($0)" } ?? "up to date (\(appVersion))") }
+  catch { say(error.localizedDescription); exit(1) }
+  exit(0)
+}
 if args.contains("--build") { // first build from the hand-picked photos in the given folder
   try! fm.createDirectory(at: images, withIntermediateDirectories: true)
   for n in worlds {
@@ -314,5 +389,12 @@ if args.contains("--fetch") || Date().timeIntervalSince(state.fetched!) >= 7 * 2
   }
   state.seen = seen
   try! JSONEncoder().encode(state).write(to: stateFile, options: .atomic)
+}
+// Once a day, look for a new version. It takes over at the next run.
+let checked = home.appendingPathComponent("last-update-check")
+let lastCheck = (try? fm.attributesOfItem(atPath: checked.path))?[.modificationDate] as? Date
+if lastCheck.map({ Date().timeIntervalSince($0) >= 24 * 60 * 60 }) ?? true {
+  fm.createFile(atPath: checked.path, contents: nil)
+  do { if let v = try selfUpdate(home) { say("updated to \(v)") } } catch { say(error.localizedDescription) }
 }
 exit(failed ? 1 : 0)

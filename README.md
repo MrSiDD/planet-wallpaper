@@ -44,7 +44,7 @@ bash uninstall.sh
 
 ## Privacy
 
-It contacts only NASA's image servers, to download photos.
+It contacts NASA's image servers to download photos, and GitHub once a day to look for a new version.
 
 ## Credits
 
@@ -54,10 +54,10 @@ This project is not affiliated with or endorsed by NASA.
 
 The weekly search filters pictures automatically, so an odd or color-enhanced one can slip through.
 
-## Update
+## Updates
 
-Open your installed app and choose **Uninstall**, then open the new version and choose **Install**.
+From 1.2 on, the app updates itself: once a day the background program installs the latest release from this
+repository, after checking the download against the checksum GitHub publishes. It does not replace the app in
+Applications, which you only use to skip ahead or uninstall.
 
-## License
-
-[MIT](LICENSE) for the code. The photos are not part of this repository.
+Coming from 1.0 or 1.1, open the new app once. An installation made with `install.sh` does not update itself.

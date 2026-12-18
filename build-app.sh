@@ -2,12 +2,14 @@
 # For maintainers: builds dist/Planet-Wallpaper.zip (Apple silicon and Intel). VERSION=1.1 sets the version.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${VERSION:-1.0}"
+VERSION="${VERSION:-1.2}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/Planet Wallpaper.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$TMP/icon.iconset" dist
+sed "s/^let appVersion = \"dev\"/let appVersion = \"$VERSION\"/" switcher.swift > "$TMP/switcher.swift"
+grep -q "^let appVersion = \"$VERSION\"" "$TMP/switcher.swift"
 for arch in arm64 x86_64; do
-  xcrun swiftc -O -target "$arch-apple-macos13" -o "$TMP/$arch" switcher.swift
+  xcrun swiftc -O -target "$arch-apple-macos13" -o "$TMP/$arch" "$TMP/switcher.swift"
 done
 lipo -create "$TMP/arm64" "$TMP/x86_64" -output "$APP/Contents/MacOS/PlanetWallpaper"
 # icon: the Saturn preview, centred on a black square
