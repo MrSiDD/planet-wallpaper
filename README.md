@@ -7,7 +7,7 @@ A wallpaper for macOS and Windows 11 that shows a different world every 2 hours,
 - 12 worlds: the Sun, the 8 planets, the Moon, Pluto and Titan. All appear before any repeats.
 - Once a week it may swap one world's picture for another photo from NASA's image library.
 - Or switch to **Deep Space**: 22 hand-picked pictures from the Hubble, Webb and Roman telescopes. Open the app and
-  choose **Show Deep Space** (or **Show Planets** to go back). They are downloaded when you install.
+  choose **Show Deep Space** (or **Show Solar System** to go back). They are downloaded when you install.
 - A small background task checks every 5 minutes. No menu bar icon, no admin rights.
 
 ## Install on a Mac
@@ -20,7 +20,7 @@ Needs macOS 13 or later.
    **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
 4. Click **Install**.
 
-Open the app again to skip to the next picture, switch between planets and deep space, or uninstall.
+Open the app again to skip to the next picture, switch between the solar system and deep space, or uninstall.
 
 ### Or build it yourself
 

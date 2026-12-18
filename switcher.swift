@@ -347,7 +347,7 @@ func withWindow(_ work: @escaping (@escaping (String) -> Void) throws -> Void) -
 func installWithWindow() {
   let failure = withWindow { try install($0) }
   if let failure { _ = ask("Installation did not finish", failure.localizedDescription, ["OK"]) }
-  else { _ = ask("Your planets are installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", ["OK"]) }
+  else { _ = ask("Planet Wallpaper is installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", ["OK"]) }
 }
 
 func runApp() {
@@ -364,7 +364,7 @@ func runApp() {
   let installed = (try? String(contentsOf: appDir.appendingPathComponent("version"), encoding: .utf8)) ?? appVersion
   let saved = (try? Data(contentsOf: appDir.appendingPathComponent("state.json"))).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
   let deep = saved?.mode == "deep"
-  switch ask("Planet Wallpaper is running", "Showing \(deep ? "deep space" : "the planets"), a new picture every 2 hours. Version \(installed), updated automatically.", ["Next Picture", deep ? "Show Planets" : "Show Deep Space", "Close", "Uninstall"]) {
+  switch ask("Planet Wallpaper is running", "Showing \(deep ? "deep space" : "the solar system"), a new picture every 2 hours. Version \(installed), updated automatically.", ["Next Picture", deep ? "Show Solar System" : "Show Deep Space", "Close", "Uninstall"]) {
   case 0:
     do { try run(program.path, ["--next"]) } catch { _ = ask("Could not change the wallpaper", error.localizedDescription, ["OK"]) }
   case 1:

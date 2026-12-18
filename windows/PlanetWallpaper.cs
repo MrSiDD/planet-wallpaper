@@ -884,16 +884,16 @@ static class Planet
     static int Ask(string title, string text, params string[] buttons)
     {
         int answer = -1;
-        using (var f = Dialog("Planet Wallpaper", 150, 480))
+        using (var f = Dialog("Planet Wallpaper", 150, 540))
         {
-            var heading = new Label { Text = title, Bounds = new Rectangle(20, 16, 440, 24) };
+            var heading = new Label { Text = title, Bounds = new Rectangle(20, 16, 500, 24) };
             heading.Font = new Font(f.Font, FontStyle.Bold);
             f.Controls.Add(heading);
-            f.Controls.Add(new Label { Text = text, Bounds = new Rectangle(20, 44, 440, 56) });
+            f.Controls.Add(new Label { Text = text, Bounds = new Rectangle(20, 44, 500, 56) });
             for (int i = 0; i < buttons.Length; i++)
             {
                 int index = i;
-                var b = new Button { Text = buttons[i], Bounds = new Rectangle(460 - (buttons.Length - i) * 112 + 7, 108, 105, 28) };
+                var b = new Button { Text = buttons[i], Bounds = new Rectangle(520 - (buttons.Length - i) * 126 + 6, 108, 120, 28) };
                 b.Click += (sender, e) => { answer = index; f.Close(); };
                 f.Controls.Add(b);
                 if (i == 0) f.AcceptButton = b;
@@ -929,7 +929,7 @@ static class Planet
     {
         var failure = WithWindow(Install);
         if (failure != null) Ask("Installation did not finish", failure.Message, "OK");
-        else Ask("Your planets are installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", "OK");
+        else Ask("Planet Wallpaper is installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", "OK");
     }
 
     static void RunApp()
@@ -949,8 +949,8 @@ static class Planet
         var saved = Read<State>(Path.Combine(AppDir, "state.json"));
         bool deep = saved != null && saved.mode == "deep";
         var program = Path.Combine(AppDir, ProgramName);
-        switch (Ask("Planet Wallpaper is running", "Showing " + (deep ? "deep space" : "the planets") + ", a new picture every 2 hours. Version " + installed + ", updated automatically.",
-            "Next Picture", deep ? "Show Planets" : "Show Deep Space", "Close", "Uninstall"))
+        switch (Ask("Planet Wallpaper is running", "Showing " + (deep ? "deep space" : "the solar system") + ", a new picture every 2 hours. Version " + installed + ", updated automatically.",
+            "Next Picture", deep ? "Show Solar System" : "Show Deep Space", "Close", "Uninstall"))
         {
             case 0:
                 try

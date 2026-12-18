@@ -1,6 +1,6 @@
 # Deep space collection (Mac and Windows)
 
-Switch between the planets and 22 hand-picked Hubble, Webb and Roman pictures by opening the app.
+Switch between the solar system and 22 hand-picked Hubble, Webb and Roman pictures by opening the app.
 
 - Only addresses and credits are in the repository; pictures are downloaded at installation. An installation that
   updated itself gets them from the background program, which retries missing ones once a day.
