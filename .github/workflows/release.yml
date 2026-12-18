@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: VERSION="${GITHUB_REF_NAME#v}" bash build-app.sh
