@@ -2,7 +2,7 @@
 # For maintainers: builds dist/Planet-Wallpaper.zip (Apple silicon and Intel). VERSION=1.1 sets the version.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${VERSION:-1.2}"
+VERSION="${VERSION:-1.3}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 APP="$TMP/Planet Wallpaper.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$TMP/icon.iconset" dist
