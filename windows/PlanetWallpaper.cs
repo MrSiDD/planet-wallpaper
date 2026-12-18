@@ -30,6 +30,14 @@ class State
     public string changed = "";
     public string fetched = "";
     public List<string> seen = null;
+    public string mode = null;
+}
+
+class Deep
+{
+    public readonly string Id, Url, Name, Credit;
+    public readonly double Trim; // share cut off each side first, where a mosaic has ragged edges
+    public Deep(string id, string url, string name, string credit, double trim) { Id = id; Url = url; Name = name; Credit = credit; Trim = trim; }
 }
 
 class Previous
@@ -51,6 +59,32 @@ static class Planet
         { "Uranus", "PIA18182" }, { "Neptune", "PIA01492" }, { "Pluto", "PIA19952" }, { "Titan", "PIA06230" } };
     static readonly string[] Banned = { "artist", "concept", "illustration", "rendering", "simulat", "animation", "map", "diagram", "annotat", "graphic", "montage", "compar", "collage", "poster", "transit", "eclipse", "false", "infrared", "ultraviolet", "radar", "topograph", "projection", "model", "globe of", "rover", "spacecraft", "launch", "team", "engineer", "crater", "surface", "close-up", "detail" };
 
+    // Hand-picked Hubble, Webb and Roman pictures, downloaded on this computer. Keep in step with ../switcher.swift.
+    static readonly Deep[] DeepSpace = {
+        new Deep("heic0406a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic0406a.jpg", "Hubble Ultra Deep Field · Hubble", "NASA, ESA, S. Beckwith (STScI) and the HUDF Team", 0),
+        new Deep("heic0506a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic0506a.jpg", "Whirlpool Galaxy · Hubble", "NASA, ESA, S. Beckwith (STScI), The Hubble Heritage Team (STScI/AURA)", 0),
+        new Deep("heic0601a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic0601a.jpg", "Orion Nebula · Hubble", "NASA, ESA, M. Robberto (STScI/ESA), Hubble Orion Treasury Project Team", 0),
+        new Deep("heic0602a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic0602a.jpg", "Pinwheel Galaxy · Hubble", "European Space Agency & NASA", 0),
+        new Deep("heic0707a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic0707a.jpg", "Carina Nebula · Hubble", "NASA, ESA, N. Smith (UC Berkeley), The Hubble Heritage Team (STScI/AURA)", 0),
+        new Deep("heic0910h", "https://cdn.esahubble.org/archives/images/publicationjpg/heic0910h.jpg", "Butterfly Nebula · Hubble", "NASA, ESA and the Hubble SM4 ERO Team", 0),
+        new Deep("heic1302a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic1302a.jpg", "Messier 106 · Hubble", "NASA, ESA, the Hubble Heritage Team (STScI/AURA), R. Gendler; acknowledgment: J. GaBany", 0),
+        new Deep("heic1501a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic1501a.jpg", "Pillars of Creation · Hubble", "NASA, ESA/Hubble and the Hubble Heritage Team", 0),
+        new Deep("heic1509a", "https://cdn.esahubble.org/archives/images/publicationjpg/heic1509a.jpg", "Westerlund 2 · Hubble", "NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), Westerlund 2 Science Team", 0),
+        new Deep("opo0328a", "https://cdn.esahubble.org/archives/images/publicationjpg/opo0328a.jpg", "Sombrero Galaxy · Hubble", "NASA/ESA and The Hubble Heritage Team (STScI/AURA)", 0),
+        new Deep("weic2205a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2205a.jpg", "Cosmic Cliffs · Webb", "NASA, ESA, CSA, STScI", 0),
+        new Deep("weic2207b", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2207b.jpg", "Southern Ring Nebula · Webb", "NASA, ESA, CSA, STScI, Webb ERO Production Team", 0),
+        new Deep("weic2208a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2208a.jpg", "Stephan's Quintet · Webb", "NASA, ESA, CSA, STScI", 0),
+        new Deep("weic2209a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2209a.jpg", "SMACS 0723 · Webb", "NASA, ESA, CSA, STScI", 0),
+        new Deep("weic2211a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2211a.jpg", "Cartwheel Galaxy · Webb", "NASA, ESA, CSA, STScI", 0),
+        new Deep("weic2212a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2212a.jpg", "Tarantula Nebula · Webb", "NASA, ESA, CSA, STScI", 0),
+        new Deep("weic2316a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2316a.jpg", "Rho Ophiuchi · Webb", "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI)", 0),
+        new Deep("weic2330a", "https://cdn.esawebb.org/archives/images/publicationjpg/weic2330a.jpg", "Cassiopeia A · Webb", "NASA, ESA, CSA, STScI, D. Milisavljevic, T. Temim, I. De Looze", 0),
+        new Deep("roman-carina", "https://stsci-opo.org/STScI-01M8XXBV6589HK6PDE6W0Q163B.jpg", "Carina Nebula · Roman", "NASA, STScI, Caltech/IPAC", 0.09),
+        new Deep("roman-orion", "https://stsci-opo.org/STScI-01M8YFKNC2ZEW1SD0AXWSVYMD4.jpg", "Orion Nebula · Roman", "NASA, STScI, Caltech/IPAC", 0),
+        new Deep("roman-fornax", "https://stsci-opo.org/STScI-01M8Y2ZAZZD6E7TYB794ZE8H14.jpg", "Fornax A · Roman", "NASA, STScI, Caltech/IPAC", 0.1),
+        new Deep("roman-abell", "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", "Abell 3128 · Roman", "NASA, Caltech/IPAC, STScI", 0.1),
+    };
+
     static readonly TimeSpan Interval = TimeSpan.FromHours(2);
     static readonly Random Rng = new Random();
 
@@ -71,6 +105,7 @@ static class Planet
     // The folder the program works in. Everything below is relative to it.
     static string Home = ExeDir;
     static string Images { get { return Path.Combine(Home, "images"); } }
+    static string DeepImages { get { return Path.Combine(Home, "deep"); } }
     static string StateFile { get { return Path.Combine(Home, "state.json"); } }
 
     static void Say(string s)
@@ -193,21 +228,84 @@ static class Planet
         }
     }
 
+    // Fills the screen, unless that would cut off more than 30% of the picture: then it is shown whole on black.
+    static byte[] ComposeDeep(Deep d, Bitmap input, Size screen)
+    {
+        int W = screen.Width, H = screen.Height;
+        double unit = Math.Min(H / 1664.0, W / 2560.0);
+        var part = new Rectangle((int)(input.Width * d.Trim), (int)(input.Height * d.Trim),
+            (int)(input.Width * (1 - 2 * d.Trim)), (int)(input.Height * (1 - 2 * d.Trim)));
+        double cover = Math.Max((double)W / part.Width, (double)H / part.Height);
+        double kept = (double)W * H / ((double)part.Width * part.Height * cover * cover);
+        double s = kept >= 0.7 ? cover : Math.Min((double)W / part.Width, (double)H / part.Height);
+        int dw = (int)Math.Round(part.Width * s), dh = (int)Math.Round(part.Height * s);
+        using (var o = new Bitmap(W, H, PixelFormat.Format24bppRgb))
+        using (var g = Graphics.FromImage(o))
+        using (var edges = new ImageAttributes())
+        {
+            edges.SetWrapMode(WrapMode.TileFlipXY);
+            g.Clear(Color.Black);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            var at = new Rectangle((W - dw) / 2, (H - dh) / 2, dw, dh);
+            g.SetClip(at);
+            g.DrawImage(input, at, part.X, part.Y, part.Width, part.Height, GraphicsUnit.Pixel, edges);
+            g.ResetClip();
+            Line(g, d.Name.ToUpperInvariant(), 30, 204, 8, unit, W, H, 195, true);
+            Line(g, d.Credit, 18, 153, 1, unit, W, H, 160, true);
+            return Jpeg(o);
+        }
+    }
+
+    // Downloads and draws whatever is not there yet. A picture that fails is tried again another day.
+    static void DownloadDeep(Action<string> progress)
+    {
+        Directory.CreateDirectory(DeepImages);
+        var screen = ScreenSize();
+        var missing = DeepSpace.Where(d => !File.Exists(Path.Combine(DeepImages, d.Id + ".jpg"))).ToList();
+        for (int i = 0; i < missing.Count; i++)
+        {
+            var d = missing[i];
+            progress("Downloading " + d.Name + " (" + (i + 1) + " of " + missing.Count + ")");
+            byte[] result = null;
+            var data = Get(d.Url);
+            if (data != null)
+                using (var photo = Load(data))
+                    if (photo != null) result = ComposeDeep(d, photo, screen);
+            if (result == null) progress("Could not get " + d.Name + ".");
+            else WriteAtomically(Path.Combine(DeepImages, d.Id + ".jpg"), result);
+        }
+    }
+
+    static List<string> DeepReady()
+    {
+        return DeepSpace.Select(d => d.Id).Where(id => File.Exists(Path.Combine(DeepImages, id + ".jpg"))).ToList();
+    }
+
     // Widely spaced name in the bottom right corner. GDI+ has no letter spacing, so it is drawn letter by letter.
     static void Label(Graphics g, string text, double unit, int W, int H)
     {
-        float size = (float)Math.Max(1, 34 * unit), kern = (float)(10 * unit);
+        Line(g, text, 34, 153, 10, unit, W, H, 200, false);
+    }
+
+    // One right-aligned line, its bottom `up` units above the bottom of the screen.
+    static void Line(Graphics g, string text, int points, int alpha, int spacing, double unit, int W, int H, int up, bool shadow)
+    {
+        float size = (float)Math.Max(1, points * unit), kern = (float)(spacing * unit);
         using (var font = new Font("Segoe UI Light", size, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (var brush = new SolidBrush(Color.FromArgb(153, 255, 255, 255)))
+        using (var brush = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
+        using (var dark = new SolidBrush(Color.FromArgb(200, 0, 0, 0)))
         using (var format = (StringFormat)StringFormat.GenericTypographic.Clone())
         {
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
             format.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
             var widths = text.Select(ch => g.MeasureString(ch.ToString(), font, PointF.Empty, format).Width + kern).ToArray();
             float x = W - (float)(120 * unit) - widths.Sum();
-            float y = H - (float)(200 * unit) - font.GetHeight(g);
+            float y = H - (float)(up * unit) - font.GetHeight(g);
+            float off = (float)Math.Max(1, 2 * unit);
             for (int i = 0; i < text.Length; i++)
             {
+                if (shadow) g.DrawString(text[i].ToString(), font, dark, x + off, y + off, format);
                 g.DrawString(text[i].ToString(), font, brush, x, y, format);
                 x += widths[i];
             }
@@ -370,7 +468,7 @@ static class Planet
     // Written next to the file and swapped in, so a crash never leaves half a file.
     static void WriteAtomically(string path, byte[] data)
     {
-        var tmp = path + ".tmp";
+        var tmp = path + "." + Process.GetCurrentProcess().Id + ".tmp"; // two runs may write at once
         File.WriteAllBytes(tmp, data);
         if (File.Exists(path)) File.Replace(tmp, path, null);
         else File.Move(tmp, path);
@@ -450,18 +548,28 @@ static class Planet
 
     // ---- The background run ----
 
-    static int Tick(bool next, bool fetch)
+    // mode: null to keep the collection, "deep" or "planets" to switch.
+    static int Tick(bool next, bool fetch, string mode = null)
     {
-        var all = Worlds.Where(w => File.Exists(Path.Combine(Images, FileFor(w)))).ToList();
-        if (all.Count == 0) { Console.Error.WriteLine("no images in " + Images); return 1; }
+        if (mode == "deep" && DeepReady().Count == 0)
+        {
+            DownloadDeep(Say);
+            if (DeepReady().Count == 0) { Console.Error.WriteLine("no deep space pictures could be downloaded"); return 1; }
+        }
+        var planets = Worlds.Where(w => File.Exists(Path.Combine(Images, FileFor(w)))).ToList();
+        var all = planets;
+        if (planets.Count == 0) { Console.Error.WriteLine("no images in " + Images); return 1; }
         State state = null;
         bool failed = false;
         Locked(() =>
         {
             state = Read<State>(StateFile) ?? new State();
+            if (mode != null) state.mode = mode == "deep" ? "deep" : null;
+            bool deep = state.mode == "deep" && DeepReady().Count > 0;
+            if (deep) all = DeepReady();
             var changed = Time(state.changed);
             var age = changed == null ? (TimeSpan?)null : DateTime.UtcNow - changed.Value.ToUniversalTime();
-            if (next || age == null || age >= Interval || age < TimeSpan.Zero || !all.Contains(state.current))
+            if (next || mode != null || age == null || age >= Interval || age < TimeSpan.Zero || !all.Contains(state.current))
             {
                 Advance(state, all);
                 state.changed = Stamp(DateTime.UtcNow);
@@ -469,16 +577,27 @@ static class Planet
             }
             if (Time(state.fetched) == null) state.fetched = Stamp(DateTime.UtcNow);
             Save(StateFile, state);
-            if (!NoAgent && !Apply(Path.Combine(Images, FileFor(state.current))))
+            var picture = deep ? Path.Combine(DeepImages, state.current + ".jpg") : Path.Combine(Images, FileFor(state.current));
+            if (!NoAgent && !Apply(picture))
             {
                 Say("Windows did not accept the wallpaper (error " + Marshal.GetLastWin32Error() + ").");
                 failed = true;
             }
         });
         // Once a week, try to replace one world (not the one on screen) with a new photo.
-        if (fetch || DateTime.UtcNow - Time(state.fetched).Value.ToUniversalTime() >= TimeSpan.FromDays(7)) Fetch(all, state);
-        if (!next && !fetch) CheckForUpdate();
+        if (fetch || DateTime.UtcNow - Time(state.fetched).Value.ToUniversalTime() >= TimeSpan.FromDays(7)) Fetch(planets, state);
+        if (!next && !fetch && mode == null) { TopUp(); CheckForUpdate(); }
         return failed ? 1 : 0;
+    }
+
+    // Once a day, get deep space pictures that are still missing (after an update, or a failed download).
+    static void TopUp()
+    {
+        if (DeepReady().Count == DeepSpace.Length) return;
+        var marker = Path.Combine(Home, "last-deep-download");
+        if (File.Exists(marker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(marker) < TimeSpan.FromHours(24)) return;
+        File.WriteAllText(marker, "");
+        DownloadDeep(Say);
     }
 
     static void Fetch(List<string> all, State before)
@@ -675,6 +794,7 @@ static class Planet
             Build(tmp);
         }
         finally { Directory.Delete(tmp, true); }
+        DownloadDeep(progress);
         if (NoAgent) return;
         var backup = Path.Combine(AppDir, "previous-wallpaper.json");
         if (!File.Exists(backup)) // kept from the first install
@@ -750,11 +870,11 @@ static class Planet
 
     // ---- Windows shown when the program is double-clicked ----
 
-    static Form Dialog(string title, int height)
+    static Form Dialog(string title, int height, int width = 440)
     {
         return new Form
         {
-            Text = title, ClientSize = new Size(440, height), FormBorderStyle = FormBorderStyle.FixedDialog,
+            Text = title, ClientSize = new Size(width, height), FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen,
             Font = SystemFonts.MessageBoxFont, AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi
         };
@@ -764,16 +884,16 @@ static class Planet
     static int Ask(string title, string text, params string[] buttons)
     {
         int answer = -1;
-        using (var f = Dialog("Planet Wallpaper", 150))
+        using (var f = Dialog("Planet Wallpaper", 150, 480))
         {
-            var heading = new Label { Text = title, Bounds = new Rectangle(20, 16, 400, 24) };
+            var heading = new Label { Text = title, Bounds = new Rectangle(20, 16, 440, 24) };
             heading.Font = new Font(f.Font, FontStyle.Bold);
             f.Controls.Add(heading);
-            f.Controls.Add(new Label { Text = text, Bounds = new Rectangle(20, 44, 400, 56) });
+            f.Controls.Add(new Label { Text = text, Bounds = new Rectangle(20, 44, 440, 56) });
             for (int i = 0; i < buttons.Length; i++)
             {
                 int index = i;
-                var b = new Button { Text = buttons[i], Bounds = new Rectangle(420 - (buttons.Length - i) * 108 + 8, 108, 100, 28) };
+                var b = new Button { Text = buttons[i], Bounds = new Rectangle(460 - (buttons.Length - i) * 112 + 7, 108, 105, 28) };
                 b.Click += (sender, e) => { answer = index; f.Close(); };
                 f.Controls.Add(b);
                 if (i == 0) f.AcceptButton = b;
@@ -783,7 +903,8 @@ static class Planet
         return answer;
     }
 
-    static void InstallWithWindow()
+    // Runs slow work behind a small window with a progress bar. Returns what went wrong, if anything.
+    static Exception WithWindow(Action<Action<string>> work)
     {
         Exception failure = null;
         using (var f = Dialog("Planet Wallpaper", 90))
@@ -795,12 +916,18 @@ static class Planet
             f.FormClosing += (sender, e) => { if (!done) e.Cancel = true; };
             f.Shown += (sender, e) => new Thread(() =>
             {
-                try { Install(text => f.BeginInvoke((Action)(() => label.Text = text))); }
+                try { work(text => f.BeginInvoke((Action)(() => label.Text = text))); }
                 catch (Exception x) { failure = x; }
                 f.BeginInvoke((Action)(() => { done = true; f.Close(); }));
             }) { IsBackground = true }.Start();
             f.ShowDialog();
         }
+        return failure;
+    }
+
+    static void InstallWithWindow()
+    {
+        var failure = WithWindow(Install);
         if (failure != null) Ask("Installation did not finish", failure.Message, "OK");
         else Ask("Your planets are installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", "OK");
     }
@@ -810,7 +937,7 @@ static class Planet
         Application.EnableVisualStyles();
         if (!Installed())
         {
-            if (Ask("Install Planet Wallpaper?", "A different world as your wallpaper every 2 hours. It downloads about 25 MB of photos from NASA and runs quietly in the background.", "Install", "Cancel") == 0)
+            if (Ask("Install Planet Wallpaper?", "A different world as your wallpaper every 2 hours. It downloads about 100 MB of pictures from NASA and ESA and runs quietly in the background.", "Install", "Cancel") == 0)
                 InstallWithWindow();
             return;
         }
@@ -819,16 +946,29 @@ static class Planet
         string installed;
         try { installed = File.ReadAllText(Path.Combine(AppDir, "version")).Trim(); }
         catch (IOException) { installed = AppVersion; }
-        switch (Ask("Planet Wallpaper is running", "A new world appears every 2 hours. Version " + installed + ", updated automatically.", "Next World", "Close", "Uninstall"))
+        var saved = Read<State>(Path.Combine(AppDir, "state.json"));
+        bool deep = saved != null && saved.mode == "deep";
+        var program = Path.Combine(AppDir, ProgramName);
+        switch (Ask("Planet Wallpaper is running", "Showing " + (deep ? "deep space" : "the planets") + ", a new picture every 2 hours. Version " + installed + ", updated automatically.",
+            "Next Picture", deep ? "Show Planets" : "Show Deep Space", "Close", "Uninstall"))
         {
             case 0:
                 try
                 {
-                    if (Run(Path.Combine(AppDir, ProgramName), "--next") != 0) Ask("Could not change the wallpaper", "See log.txt in " + AppDir, "OK");
+                    if (Run(program, "--next") != 0) Ask("Could not change the wallpaper", "See log.txt in " + AppDir, "OK");
                 }
                 catch (Exception e) { Ask("Could not change the wallpaper", e.Message, "OK"); }
                 break;
-            case 2:
+            case 1:
+                var failure = WithWindow(progress =>
+                {
+                    Home = AppDir;
+                    if (!deep) DownloadDeep(progress); // normally there since the installation
+                    if (Run(program, deep ? "--planets" : "--deep") != 0) throw new Exception("Check your internet connection and try again.");
+                });
+                if (failure != null) Ask("Could not switch", failure.Message, "OK");
+                break;
+            case 3:
                 if (Ask("Uninstall Planet Wallpaper?", "This removes the background task and its pictures.", "Uninstall", "Cancel") != 0) break;
                 try { Uninstall(); Ask("Removed", "If your old wallpaper is not back, pick one in Settings > Personalization. You can now delete the downloaded app.", "OK"); }
                 catch (Exception e) { Ask("Could not uninstall", e.Message, "OK"); }
@@ -868,6 +1008,8 @@ static class Planet
                 case "--run": return Tick(false, false);
                 case "--next": return Tick(true, false);
                 case "--fetch": return Tick(false, true);
+                case "--deep": return Tick(false, false, "deep");
+                case "--planets": return Tick(false, false, "planets");
                 case "--update":
                     var v = SelfUpdate();
                     Say(v != null ? "updated to " + v : "up to date (" + AppVersion + ")");

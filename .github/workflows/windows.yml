@@ -2,7 +2,7 @@
 name: windows
 on:
   push:
-    branches: [main, windows]
+    branches: [main, windows, deep-space]
     paths: ["windows/**", ".github/workflows/windows.yml"]
 permissions:
   contents: read

@@ -6,6 +6,8 @@ A wallpaper for macOS and Windows 11 that shows a different world every 2 hours,
 
 - 12 worlds: the Sun, the 8 planets, the Moon, Pluto and Titan. All appear before any repeats.
 - Once a week it may swap one world's picture for another photo from NASA's image library.
+- Or switch to **Deep Space**: 22 hand-picked pictures from the Hubble, Webb and Roman telescopes. Open the app and
+  choose **Show Deep Space** (or **Show Planets** to go back). They are downloaded when you install.
 - A small background task checks every 5 minutes. No menu bar icon, no admin rights.
 
 ## Install on a Mac
@@ -18,7 +20,7 @@ Needs macOS 13 or later.
    **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
 4. Click **Install**.
 
-Open the app again to skip to the next world or to uninstall.
+Open the app again to skip to the next picture, switch between planets and deep space, or uninstall.
 
 ### Or build it yourself
 
@@ -41,7 +43,8 @@ a build made that way calls itself version 0.0 and will move to the latest relea
 
 ```sh
 APP="$HOME/Library/Application Support/PlanetWallpaper"
-"$APP/Planet Wallpaper Switcher" --next    # another world now
+"$APP/Planet Wallpaper Switcher" --next    # another picture now
+"$APP/Planet Wallpaper Switcher" --deep    # deep space (--planets to go back)
 "$APP/Planet Wallpaper Switcher" --fetch   # look for a new photo now
 ```
 
@@ -56,13 +59,17 @@ bash uninstall.sh
 
 ## Privacy
 
-It contacts NASA's image servers to download photos, and GitHub once a day to look for a new version.
+It contacts NASA's, ESA/Hubble's, ESA/Webb's and STScI's image servers to download pictures, and GitHub once a day to look for a new version.
 
 ## Credits
 
 Photos come from [images.nasa.gov](https://images.nasa.gov) and belong to their credited creators; see
 [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).
-This project is not affiliated with or endorsed by NASA.
+This project is not affiliated with or endorsed by NASA, ESA, CSA or STScI.
+
+Deep space pictures come from [ESA/Hubble](https://esahubble.org/copyright/) and [ESA/Webb](https://esawebb.org/copyright/)
+(CC BY 4.0) and from [STScI](https://www.stsci.edu/copyright) (Roman). They are not stored in this repository. Each
+wallpaper shows its credit; the pictures are resized, some are cropped, and a label is added.
 
 The weekly search filters pictures automatically, so an odd or color-enhanced one can slip through.
 

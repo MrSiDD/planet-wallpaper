@@ -48,6 +48,13 @@ try {
     $b.Dispose()
   }
 
+  Check (@(Get-ChildItem "$app\deep\*.jpg").Count -eq 22) "22 deep space pictures"
+  Run $installed '--deep'
+  Check ((Get-ItemProperty $desktop).WallPaper -like "$app\deep\*") "switched to deep space"
+  Run $installed '--next'
+  Check ((Get-ItemProperty $desktop).WallPaper -like "$app\deep\*") "stays in deep space"
+  Run $installed '--planets'
+  Check ((Get-ItemProperty $desktop).WallPaper -like "$app\images\*") "switched back to the planets"
   Run $installed '--next'
   Check ((Get-ItemProperty $desktop).WallPaper -like "$app\images\*") "the wallpaper is one of ours"
   Check ((Get-ItemProperty $desktop).WallpaperStyle -eq '6') "picture fit is Fit"
