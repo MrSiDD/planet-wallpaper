@@ -239,17 +239,15 @@ static class Planet
         }
     }
 
-    // Fills the screen, unless that would cut off more than 30% of the picture: then it is shown whole on black.
+    // Always covers the whole screen; what does not fit is cut off evenly on both sides.
     static byte[] ComposeDeep(Deep d, Bitmap input, Size screen)
     {
         int W = screen.Width, H = screen.Height;
         double unit = Math.Min(H / 1664.0, W / 2560.0);
         var part = new Rectangle((int)(input.Width * d.Trim), (int)(input.Height * d.Trim),
             (int)(input.Width * (1 - 2 * d.Trim)), (int)(input.Height * (1 - 2 * d.Trim)));
-        double cover = Math.Max((double)W / part.Width, (double)H / part.Height);
-        double kept = (double)W * H / ((double)part.Width * part.Height * cover * cover);
-        double s = kept >= 0.7 ? cover : Math.Min((double)W / part.Width, (double)H / part.Height);
-        int dw = (int)Math.Round(part.Width * s), dh = (int)Math.Round(part.Height * s);
+        double s = Math.Max((double)W / part.Width, (double)H / part.Height);
+        int dw = (int)Math.Ceiling(part.Width * s), dh = (int)Math.Ceiling(part.Height * s);
         using (var o = new Bitmap(W, H, PixelFormat.Format24bppRgb))
         using (var g = Graphics.FromImage(o))
         using (var edges = new ImageAttributes())

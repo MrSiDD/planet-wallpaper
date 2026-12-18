@@ -100,14 +100,12 @@ let deepSpace = [
   Deep(id: "roman-abell", url: "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", name: "Abell 3128 · Roman", credit: "NASA, Caltech/IPAC, STScI", trim: 0.1),
 ]
 
-// Fills the screen, unless that would cut off more than 30% of the picture: then it is shown whole on black.
+// Always covers the whole screen; what does not fit is cut off evenly on both sides.
 func composeDeep(_ d: Deep, _ input: CGImage) -> Data? {
   let cut = CGRect(x: Double(input.width) * d.trim, y: Double(input.height) * d.trim,
     width: Double(input.width) * (1 - 2 * d.trim), height: Double(input.height) * (1 - 2 * d.trim))
   guard let im = d.trim > 0 ? input.cropping(to: cut) : input else { return nil }
-  let cover = max(Double(W) / Double(im.width), Double(H) / Double(im.height))
-  let kept = Double(W * H) / (Double(im.width * im.height) * cover * cover)
-  let s = kept >= 0.7 ? cover : min(Double(W) / Double(im.width), Double(H) / Double(im.height))
+  let s = max(Double(W) / Double(im.width), Double(H) / Double(im.height))
   let dw = Double(im.width) * s, dh = Double(im.height) * s
   let o = ctx(W, H); o.interpolationQuality = .high
   o.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1)); o.fill(CGRect(x: 0, y: 0, width: W, height: H))
