@@ -1,7 +1,18 @@
 import AppKit
 import CryptoKit
+import Security
 
 let appVersion = "dev" // build-app.sh puts the release number here
+if CommandLine.arguments.dropFirst() == ["--version"] { print(appVersion); exit(0) } // the updater asks a new program this
+
+// Updates must be signed with the maintainer's release key (sign-release.sh). This is its public half.
+let releaseKey = "MIIBigKCAYEA1V8PakZZJnnrM9scH+5U6P33HRM/Tw/AQNB/YodeFcbiyjjbSKRldiEMoSU0eDWOl+sF71tGwHFe3+yuVrbjWwE0oZQbSlPxVgai9WUpQy8sW/TOQtVXPhgllUgyKUwRbZPXsJjk7GuMBccTgK+Jwi0GJSMOdlIAHRWZVCGGZN6TDEMBrDrsTcSC+Heu5NZLVyQ++2PPIQvrfyllfeTif0GVeEQuFqRh1aYhfBllSQf3kONVbPVitQqpI7zLsxWWYujTjSVOvM/R946Cf7TTr5HK9Fe2GtI+xlrfxNT06CM0O8kKIUktw+PdQsfrrrelDEQErGYnP7KrdbdgND5y0ylVGWYGndDheYoTRGA/io/t1CdKj/j5sehtfwaXlHcIkXdYLksy2pKJYGjyaCHx55bnCVM1NZK3bomeNSiu24rDSlNhh6iDher+IAf/uBfn9YqIinPY/DbOYQX2NmiVnQ3lpKplY8eT7q3n9u8S7og06n+r3hD1Kp8gjedFGqkJAgMBAAE="
+let releaseKeyTest = "aj2jCWgQEsC6t8oJ7wplpPnft/IqFSZH2LmEXrwTlOKlAKuKBi4UDd1np9V73nqXxJXLX2YPRJOFKhE6Herkq/WjBLvy5Wzay9lIkxqdJqF/vpMbIVZZh9odmjCqEyOEAtKWYR+BV9gF5IcfR0VwfrlLJbBrFPwKWrj15xpY0D8EO/H9sFRu39iASjanly10Bo0ENWMir0/x+Dwjj9ZC4DsYBsJBSfQNSTXimS5eJ3K1FbL+chPFpFzLhLVfTm8eCTx6tioOH4p7OblROWGDG8eQJNt6JIB0RGgaRKef6E64wvKI+WdpVfwZfaxKZM4tYTlygQZohvfY6U7xc8VUd83K4XKrrrjG6r7ySel0JOw14HHI+HPrjs/lgIRKN47LunUE+tGYdIQbv0YeW8jVFZ8p3+3H+N3h31yk1c2iToGDAf2q0RoGSzAQrphcJo593bhbnAvMnhzl6qjdkIf/Fa5lG2yGR60/GiTa2WNbzDMBUPyRsv+UJA9e0lfpwU+2" // signature over "planet-wallpaper selftest"
+func signedByMaintainer(_ data: Data, _ signature: Data) -> Bool {
+  let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPublic] as CFDictionary
+  guard let der = Data(base64Encoded: releaseKey), let key = SecKeyCreateWithData(der as CFData, attributes, nil) else { return false }
+  return SecKeyVerifySignature(key, .rsaSignatureMessagePKCS1v15SHA256, data as CFData, signature as CFData, nil)
+}
 
 // Wallpapers are drawn at the main screen's pixel size (PLANET_SIZE=1920x1080 overrides it).
 let size: (Int, Int) = {
@@ -48,7 +59,15 @@ func compose(_ name: String, _ input: CGImage, crop: Bool) -> Data? {
   label.draw(at: NSPoint(x: Double(W) - 120 * unit - label.size().width, y: 200 * unit))
   return NSBitmapImageRep(cgImage: o.makeImage()!).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
 }
-func cg(_ data: Data) -> CGImage? { NSBitmapImageRep(data: data)?.cgImage }
+let maxPixels = 200_000_000
+func cg(_ data: Data) -> CGImage? {
+  // look at the size first: a small file can claim to be an enormous picture
+  guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+    let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+    let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int,
+    w > 0, h > 0, w <= maxPixels / h else { return nil }
+  return NSBitmapImageRep(data: data)?.cgImage
+}
 
 let worlds = ["Sun","Mercury","Venus","Earth","Moon","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Titan"]
 let banned = ["artist","concept","illustration","rendering","simulat","animation","map","diagram","annotat","graphic","montage","compar","collage","poster","transit","eclipse","false","infrared","ultraviolet","radar","topograph","projection","model","globe of","rover","spacecraft","launch","team","engineer","crater","surface","close-up","detail"]
@@ -115,12 +134,36 @@ func downloadDeep(_ folder: URL, _ progress: (String) -> Void) {
   }
 }
 
+let maxDownload = 200 * 1024 * 1024
+final class Download: NSObject, URLSessionDataDelegate {
+  var data = Data(), ok = false
+  let done = DispatchSemaphore(value: 0)
+  func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    ok = (response as? HTTPURLResponse)?.statusCode == 200
+    completionHandler(ok ? .allow : .cancel)
+  }
+  func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive part: Data) {
+    data.append(part)
+    if data.count > maxDownload { ok = false; dataTask.cancel() }
+  }
+  func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    if error != nil { ok = false }
+    done.signal()
+  }
+}
 func get(_ url: String) -> Data? {
-  guard let u = URL(string: url) else { return nil }
-  let done = DispatchSemaphore(value: 0); var result: Data?
-  URLSession.shared.dataTask(with: URLRequest(url: u, timeoutInterval: 40)) { d, r, _ in
-    if (r as? HTTPURLResponse)?.statusCode == 200 { result = d }; done.signal() }.resume()
-  done.wait(); return result
+  guard let u = URL(string: url), u.scheme == "https" else { return nil }
+  let download = Download()
+  let session = URLSession(configuration: .default, delegate: download, delegateQueue: nil)
+  defer { session.finishTasksAndInvalidate() }
+  session.dataTask(with: URLRequest(url: u, timeoutInterval: 40)).resume()
+  download.done.wait()
+  return download.ok ? download.data : nil
+}
+
+// A picture's id from NASA becomes part of an address and a file name, so it may not hold a path.
+func safeId(_ id: String) -> Bool {
+  !id.isEmpty && !id.contains("..") && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || " ._-~()".contains($0)) }
 }
 
 // Is this a whole world on a black sky? A full disc fills about 79% of its bounding box.
@@ -148,7 +191,7 @@ func findNew(_ name: String, seen: inout [String]) -> (String, Data)? {
   var tries = 0
   for item in items.shuffled() {
     guard let info = (item["data"] as? [[String: Any]])?.first, let id = info["nasa_id"] as? String,
-      let title = (info["title"] as? String)?.lowercased(), !seen.contains(id) else { continue }
+      let title = (info["title"] as? String)?.lowercased(), safeId(id), !seen.contains(id) else { continue }
     let words = title.split { !$0.isLetter }.map(String.init)
     if !words.contains(name.lowercased()) || banned.contains(where: title.contains) { continue }
     let about = ((info["description"] as? String) ?? "").lowercased()
@@ -172,7 +215,15 @@ let images = home.appendingPathComponent("images")
 let deepImages = home.appendingPathComponent("deep")
 let stateFile = home.appendingPathComponent("state.json")
 
-struct State: Codable { var current = ""; var remaining: [String] = []; var changed = Date.distantPast; var fetched: Date? = nil; var seen: [String]? = nil; var mode: String? = nil }
+struct State: Codable { var current = ""; var remaining: [String] = []; var changed = Date.distantPast; var fetched: Date? = nil; var seen: [String]? = nil; var mode: String? = nil; var other: [String]? = nil }
+
+// Each collection keeps its own round: `remaining` is the shown one's, `other` waits for its turn.
+func switchCollection(_ s: inout State, deep: Bool) {
+  let mode: String? = deep ? "deep" : nil
+  if mode == s.mode { return }
+  let waiting = s.other ?? []
+  s.other = s.remaining; s.remaining = waiting; s.mode = mode
+}
 
 func advance(_ s: inout State, _ all: [String]) {
   s.remaining = s.remaining.filter(all.contains)
@@ -198,6 +249,9 @@ func selfUpdate(_ home: URL) throws -> String? {
   else { throw Problem(errorDescription: "Could not ask GitHub for the latest release.") }
   let version = String(tag.drop(while: { $0 == "v" }))
   if !newer(version, than: appVersion) { return nil }
+  guard let signed = assets.first(where: { $0["name"] as? String == "Planet-Wallpaper.zip.sig" }),
+    let signatureLink = signed["browser_download_url"] as? String, let signature = get(signatureLink)
+  else { throw Problem(errorDescription: "Version \(version) is not signed. Not installing it.") }
   guard let asset = assets.first(where: { $0["name"] as? String == "Planet-Wallpaper.zip" }),
     let link = asset["browser_download_url"] as? String, let digest = asset["digest"] as? String,
     let zip = get(link)
@@ -205,6 +259,7 @@ func selfUpdate(_ home: URL) throws -> String? {
   if digest != "sha256:" + SHA256.hash(data: zip).map({ String(format: "%02x", $0) }).joined() {
     throw Problem(errorDescription: "The download of \(version) is damaged.")
   }
+  if !signedByMaintainer(zip, signature) { throw Problem(errorDescription: "Version \(version) has a wrong signature. Not installing it.") }
   let tmp = fm.temporaryDirectory.appendingPathComponent("planet-update-" + UUID().uuidString)
   try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
   defer { try? fm.removeItem(at: tmp) }
@@ -224,6 +279,8 @@ func selfUpdate(_ home: URL) throws -> String? {
   if try run("/usr/bin/codesign", ["--force", "--sign", "-", next.path]) != 0 || run(next.path, ["--selftest"]) != 0 {
     throw Problem(errorDescription: "Version \(version) does not run on this Mac.")
   }
+  // a signed but older download must not be passed off as a newer one
+  if try output(next.path, ["--version"]) != version { throw Problem(errorDescription: "The download is not version \(version). Not installing it.") }
   if rename(next.path, home.appendingPathComponent(programName).path) != 0 {
     throw Problem(errorDescription: "Could not replace the program.")
   }
@@ -245,6 +302,13 @@ struct Problem: LocalizedError { let errorDescription: String? }
 @discardableResult func run(_ tool: String, _ arguments: [String]) throws -> Int32 {
   let p = Process(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = arguments
   try p.run(); p.waitUntilExit(); return p.terminationStatus
+}
+
+func output(_ tool: String, _ arguments: [String]) throws -> String {
+  let p = Process(), pipe = Pipe(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = arguments; p.standardOutput = pipe
+  try p.run()
+  let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+  return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 func copyProgram() throws {
@@ -395,6 +459,23 @@ if Bundle.main.bundlePath.hasSuffix(".app") {
 
 let args = CommandLine.arguments
 func say(_ s: String) { print("\(Date()): \(s)"); fflush(stdout) }
+if args.contains("--selftest") {
+  for _ in 0..<2000 {
+    var s = State(), seen: [String] = []
+    for _ in 0..<worlds.count * 3 { advance(&s, worlds); seen.append(s.current) }
+    for r in 0..<3 { precondition(Set(seen[r*worlds.count..<(r+1)*worlds.count]).count == worlds.count, "repeat inside a round") }
+    for i in 1..<seen.count { precondition(seen[i] != seen[i-1], "same twice in a row") }
+  }
+  var s = State(), shown = Set<String>()
+  for _ in 0..<7 { advance(&s, worlds); shown.insert(s.current) }
+  switchCollection(&s, deep: true); advance(&s, deepSpace.map(\.id)); switchCollection(&s, deep: false)
+  for _ in 0..<worlds.count - 7 { advance(&s, worlds); shown.insert(s.current) }
+  precondition(shown.count == worlds.count, "switching collections lost the round")
+  precondition(safeId("PIA03606") && safeId("carina_nebula") && !safeId("../x") && !safeId("a/b"), "picture ids")
+  let test = Data("planet-wallpaper selftest".utf8), signature = Data(base64Encoded: releaseKeyTest)!
+  precondition(signedByMaintainer(test, signature) && !signedByMaintainer(test + [0], signature), "release signature check")
+  print("selftest ok"); exit(0)
+}
 if args.contains("--update") {
   do { say(try selfUpdate(home).map { "updated to \($0)" } ?? "up to date (\(appVersion))") }
   catch { say(error.localizedDescription); exit(1) }
@@ -429,20 +510,10 @@ if args.contains("--deep") {
 }
 var state = savedState()
 let switching = args.contains("--deep") || args.contains("--planets")
-if switching { state.mode = args.contains("--deep") ? "deep" : nil }
+if switching { switchCollection(&state, deep: args.contains("--deep")) }
 let deep = state.mode == "deep" && !deepReady().isEmpty
 let all = deep ? deepReady() : planets
 guard !all.isEmpty else { fputs("no images in \(images.path)\n", stderr); exit(1) }
-
-if CommandLine.arguments.contains("--selftest") {
-  for _ in 0..<2000 {
-    var s = State(), seen: [String] = []
-    for _ in 0..<all.count * 3 { advance(&s, all); seen.append(s.current) }
-    for r in 0..<3 { precondition(Set(seen[r*all.count..<(r+1)*all.count]).count == all.count, "repeat inside a round") }
-    for i in 1..<seen.count { precondition(seen[i] != seen[i-1], "same twice in a row") }
-  }
-  print("selftest ok, \(all.count) images"); exit(0)
-}
 
 let age = Date().timeIntervalSince(state.changed)
 if CommandLine.arguments.contains("--next") || switching || age >= interval || age < 0 || !all.contains(state.current) {

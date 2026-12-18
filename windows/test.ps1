@@ -17,7 +17,7 @@ function Check($ok, $what) { if (-not $ok) { throw "FAILED: $what" }; Write-Host
 function TaskExists { cmd /c "schtasks /Query /TN `"$task`" >nul 2>&1"; $LASTEXITCODE -eq 0 }
 
 try {
-  $env:VERSION = '1.0'
+  $env:VERSION = '999.0' # higher than any release, so the branch build never updates itself away
   & "$PSScriptRoot\build.ps1"
   $exe = "$root\dist\windows\Planet Wallpaper.exe"
   $installed = "$app\Planet Wallpaper Switcher.exe"
@@ -33,6 +33,7 @@ try {
   Add-Type -AssemblyName System.Drawing
   $before = "$env:TEMP\before.bmp"
   (New-Object Drawing.Bitmap 64, 64).Save($before, [Drawing.Imaging.ImageFormat]::Bmp)
+  $original = (Get-FileHash $before).Hash
   Set-ItemProperty $desktop WallPaper $before
   Set-ItemProperty $desktop WallpaperStyle '10'
 
@@ -71,10 +72,14 @@ try {
   Run $installed '--fetch'
   Run $installed '--update'
 
-  Run $exe '--uninstall'
+  # like Windows overwriting its cached wallpaper: the old file no longer holds the old picture
+  (New-Object Drawing.Bitmap 32, 32).Save($before, [Drawing.Imaging.ImageFormat]::Bmp)
+
+  Run $installed '--uninstall' # from inside its own folder
+  Start-Sleep 15
   Check (-not (TaskExists)) "the task is gone"
   Check (-not (Test-Path $app)) "the folder is gone"
-  Check ((Get-ItemProperty $desktop).WallPaper -eq $before) "the previous wallpaper is back"
+  Check ((Get-FileHash (Get-ItemProperty $desktop).WallPaper).Hash -eq $original) "the previous picture is back"
   Check ((Get-ItemProperty $desktop).WallpaperStyle -eq '10') "the previous picture fit is back"
 }
 catch {

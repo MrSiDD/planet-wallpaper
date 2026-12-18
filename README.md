@@ -76,7 +76,18 @@ The weekly search filters pictures automatically, so an odd or color-enhanced on
 ## Updates
 
 From 1.2 on, the app updates itself: once a day the background program installs the latest release from this
-repository, after checking the download against the checksum GitHub publishes. It does not replace the app in
+repository, only if it is signed with the maintainer's release key. It does not replace the app in
 Applications, which you only use to skip ahead or uninstall.
 
 Coming from 1.0 or 1.1, open the new app once. An installation made with `install.sh` does not update itself.
+
+Version 1.2 does not check signatures yet; it starts doing so once it has updated to the first signed release.
+
+## Releasing (maintainer)
+
+1. Push a tag such as `v1.3`. GitHub builds both apps and creates a **draft** release.
+2. Download the two zips from the draft into an empty folder and run `bash sign-release.sh <that folder>`.
+3. Add the two `.sig` files to the draft, then publish it.
+
+The signing key is in `~/.planet-wallpaper/release-key.pem`. Keep a backup somewhere safe and never commit it: without
+it, installed copies cannot be updated, and whoever has it can sign updates they will accept.

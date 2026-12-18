@@ -31,6 +31,7 @@ class State
     public string fetched = "";
     public List<string> seen = null;
     public string mode = null;
+    public List<string> other = new List<string>();
 }
 
 class Deep
@@ -42,7 +43,7 @@ class Deep
 
 class Previous
 {
-    public string wallpaper = "", style = "", tile = "", background = "";
+    public string wallpaper = "", style = "", tile = "", background = "", copy = "";
 }
 
 static class Planet
@@ -51,6 +52,10 @@ static class Planet
 
     const string ProgramName = "Planet Wallpaper Switcher.exe";
     const string Asset = "Planet-Wallpaper-Windows.zip";
+
+    // Updates must be signed with the maintainer's release key (sign-release.sh). This is its public half.
+    const string ReleaseKey = "1V8PakZZJnnrM9scH+5U6P33HRM/Tw/AQNB/YodeFcbiyjjbSKRldiEMoSU0eDWOl+sF71tGwHFe3+yuVrbjWwE0oZQbSlPxVgai9WUpQy8sW/TOQtVXPhgllUgyKUwRbZPXsJjk7GuMBccTgK+Jwi0GJSMOdlIAHRWZVCGGZN6TDEMBrDrsTcSC+Heu5NZLVyQ++2PPIQvrfyllfeTif0GVeEQuFqRh1aYhfBllSQf3kONVbPVitQqpI7zLsxWWYujTjSVOvM/R946Cf7TTr5HK9Fe2GtI+xlrfxNT06CM0O8kKIUktw+PdQsfrrrelDEQErGYnP7KrdbdgND5y0ylVGWYGndDheYoTRGA/io/t1CdKj/j5sehtfwaXlHcIkXdYLksy2pKJYGjyaCHx55bnCVM1NZK3bomeNSiu24rDSlNhh6iDher+IAf/uBfn9YqIinPY/DbOYQX2NmiVnQ3lpKplY8eT7q3n9u8S7og06n+r3hD1Kp8gjedFGqkJ";
+    const string ReleaseKeyTest = "aj2jCWgQEsC6t8oJ7wplpPnft/IqFSZH2LmEXrwTlOKlAKuKBi4UDd1np9V73nqXxJXLX2YPRJOFKhE6Herkq/WjBLvy5Wzay9lIkxqdJqF/vpMbIVZZh9odmjCqEyOEAtKWYR+BV9gF5IcfR0VwfrlLJbBrFPwKWrj15xpY0D8EO/H9sFRu39iASjanly10Bo0ENWMir0/x+Dwjj9ZC4DsYBsJBSfQNSTXimS5eJ3K1FbL+chPFpFzLhLVfTm8eCTx6tioOH4p7OblROWGDG8eQJNt6JIB0RGgaRKef6E64wvKI+WdpVfwZfaxKZM4tYTlygQZohvfY6U7xc8VUd83K4XKrrrjG6r7ySel0JOw14HHI+HPrjs/lgIRKN47LunUE+tGYdIQbv0YeW8jVFZ8p3+3H+N3h31yk1c2iToGDAf2q0RoGSzAQrphcJo593bhbnAvMnhzl6qjdkIf/Fa5lG2yGR60/GiTa2WNbzDMBUPyRsv+UJA9e0lfpwU+2"; // signature over "planet-wallpaper selftest"
 
     static readonly string[] Worlds = { "Sun", "Mercury", "Venus", "Earth", "Moon", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Titan" };
     static readonly Dictionary<string, string> Photos = new Dictionary<string, string> {
@@ -140,8 +145,14 @@ static class Planet
         try
         {
             using (var stream = new MemoryStream(data))
-            using (var image = Image.FromStream(stream, true)) // true: honour the photo's colour profile
-                return Resize(image, image.Width, image.Height);
+            {
+                // look at the size first: a small file can claim to be an enormous picture
+                using (var header = Image.FromStream(stream, false, false))
+                    if ((long)header.Width * header.Height > 200000000) return null;
+                stream.Position = 0;
+                using (var image = Image.FromStream(stream, true)) // true: honour the photo's colour profile
+                    return Resize(image, image.Width, image.Height);
+            }
         }
         catch (ArgumentException) { return null; }
         catch (OutOfMemoryException) { return null; } // GDI+ reports unreadable pictures this way
@@ -267,13 +278,17 @@ static class Planet
         {
             var d = missing[i];
             progress("Downloading " + d.Name + " (" + (i + 1) + " of " + missing.Count + ")");
-            byte[] result = null;
-            var data = Get(d.Url);
-            if (data != null)
-                using (var photo = Load(data))
-                    if (photo != null) result = ComposeDeep(d, photo, screen);
-            if (result == null) progress("Could not get " + d.Name + ".");
-            else WriteAtomically(Path.Combine(DeepImages, d.Id + ".jpg"), result);
+            try
+            {
+                byte[] result = null;
+                var data = Get(d.Url);
+                if (data != null)
+                    using (var photo = Load(data))
+                        if (photo != null) result = ComposeDeep(d, photo, screen);
+                if (result == null) progress("Could not get " + d.Name + ".");
+                else WriteAtomically(Path.Combine(DeepImages, d.Id + ".jpg"), result);
+            }
+            catch (Exception e) { progress("Could not get " + d.Name + ": " + e.Message); }
         }
     }
 
@@ -330,6 +345,7 @@ static class Planet
     {
         try
         {
+            if (!url.StartsWith("https://", StringComparison.Ordinal)) return null;
             var request = (HttpWebRequest)WebRequest.Create(Uri.EscapeUriString(url));
             request.UserAgent = "PlanetWallpaper"; // GitHub refuses requests without one
             request.Timeout = 40000;
@@ -339,12 +355,24 @@ static class Planet
             using (var result = new MemoryStream())
             {
                 if (response.StatusCode != HttpStatusCode.OK) return null;
-                stream.CopyTo(result);
+                var part = new byte[81920];
+                int read;
+                while ((read = stream.Read(part, 0, part.Length)) > 0)
+                {
+                    result.Write(part, 0, read);
+                    if (result.Length > 200 * 1024 * 1024) return null;
+                }
                 return result.ToArray();
             }
         }
         catch (WebException) { return null; }
         catch (IOException) { return null; }
+    }
+
+    // A picture's id from NASA becomes part of an address and a file name, so it may not hold a path.
+    static bool SafeId(string id)
+    {
+        return Regex.IsMatch(id, @"^[A-Za-z0-9 ._~()-]+$") && !id.Contains("..");
     }
 
     // Is this a whole world on a black sky? A full disc fills about 79% of its bounding box.
@@ -365,7 +393,7 @@ static class Planet
             if (x1 <= x0 || y1 <= y0 || edgeLit * 100 > edge) return false;
             double bw = x1 - x0 + 1, bh = y1 - y0 + 1, aspect = bw / bh, fill = lit / (bw * bh);
             if (name == "Saturn") return aspect > 1.6 && aspect < 2.8 && fill > 0.25 && fill < 0.65 && bw > 200;
-            return aspect > 0.93 && aspect < 1.07 && fill > 0.73 && fill < 0.83 && bw > 200;
+            return aspect > 0.93 && aspect < 1.07 && fill > 0.73 && fill < 0.82 && bw > 160;
         }
     }
 
@@ -408,7 +436,7 @@ static class Planet
             if (data == null || data.Length == 0) continue;
             var id = Field(data[0], "nasa_id") as string;
             var title = Field(data[0], "title") as string;
-            if (id == null || title == null || seen.Contains(id)) continue;
+            if (id == null || title == null || !SafeId(id) || seen.Contains(id)) continue;
             title = title.ToLowerInvariant();
             var words = Regex.Split(title, @"\P{L}+");
             if (!words.Contains(name.ToLowerInvariant()) || Banned.Any(title.Contains)) continue;
@@ -447,6 +475,17 @@ static class Planet
         }
         s.current = s.remaining[s.remaining.Count - 1];
         s.remaining.RemoveAt(s.remaining.Count - 1);
+    }
+
+    // Each collection keeps its own round: `remaining` is the shown one's, `other` waits for its turn.
+    static void SwitchCollection(State s, bool deep)
+    {
+        var mode = deep ? "deep" : null;
+        if (mode == s.mode) return;
+        var waiting = s.other ?? new List<string>();
+        s.other = s.remaining;
+        s.remaining = waiting;
+        s.mode = mode;
     }
 
     static string Stamp(DateTime t) { return t.ToString("o", CultureInfo.InvariantCulture); }
@@ -564,7 +603,7 @@ static class Planet
         Locked(() =>
         {
             state = Read<State>(StateFile) ?? new State();
-            if (mode != null) state.mode = mode == "deep" ? "deep" : null;
+            if (mode != null) SwitchCollection(state, mode == "deep");
             bool deep = state.mode == "deep" && DeepReady().Count > 0;
             if (deep) all = DeepReady();
             var changed = Time(state.changed);
@@ -635,6 +674,26 @@ static class Planet
         return Version.TryParse(a, out x) && Version.TryParse(b, out y) && x > y;
     }
 
+    static bool SignedByMaintainer(byte[] data, byte[] signature)
+    {
+        using (var rsa = RSA.Create())
+        {
+            rsa.ImportParameters(new RSAParameters { Modulus = Convert.FromBase64String(ReleaseKey), Exponent = new byte[] { 1, 0, 1 } });
+            return rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        }
+    }
+
+    static string Output(string program, string arguments)
+    {
+        var info = new ProcessStartInfo(program, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        using (var p = Process.Start(info))
+        {
+            var text = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            return text.Trim();
+        }
+    }
+
     static void CheckForUpdate()
     {
         var marker = Path.Combine(Home, "last-update-check");
@@ -660,6 +719,10 @@ static class Planet
         if (!Newer(version, AppVersion)) return null;
         var asset = assets.FirstOrDefault(a => Field(a, "name") as string == Asset);
         if (asset == null) return null; // the Windows zip is added a little after the release appears
+        var signed = assets.FirstOrDefault(a => Field(a, "name") as string == Asset + ".sig");
+        var signatureLink = signed == null ? null : Field(signed, "browser_download_url") as string;
+        var signature = signatureLink == null ? null : Get(signatureLink);
+        if (signature == null) throw new Exception("Version " + version + " is not signed. Not installing it.");
         var link = Field(asset, "browser_download_url") as string;
         var digest = Field(asset, "digest") as string;
         var zip = link == null ? null : Get(link);
@@ -667,6 +730,7 @@ static class Planet
         using (var sha = SHA256.Create())
             if (digest != "sha256:" + BitConverter.ToString(sha.ComputeHash(zip)).Replace("-", "").ToLowerInvariant())
                 throw new Exception("The download of " + version + " is damaged.");
+        if (!SignedByMaintainer(zip, signature)) throw new Exception("Version " + version + " has a wrong signature. Not installing it.");
         var tmp = TempDir("planet-update-");
         var next = Path.Combine(Home, ProgramName + ".new.exe");
         try
@@ -678,6 +742,8 @@ static class Planet
             File.Copy(Path.Combine(tmp, "files", "Planet Wallpaper.exe"), next, true);
             Unblock(next);
             if (Run(next, "--selftest") != 0) throw new Exception("Version " + version + " does not run on this PC.");
+            // a signed but older download must not be passed off as a newer one
+            if (Output(next, "--version") != version) throw new Exception("The download is not version " + version + ". Not installing it.");
             Swap(next, Path.Combine(Home, ProgramName));
             File.WriteAllText(Path.Combine(Home, "version"), version);
             return version;
@@ -798,13 +864,24 @@ static class Planet
         if (NoAgent) return;
         var backup = Path.Combine(AppDir, "previous-wallpaper.json");
         if (!File.Exists(backup)) // kept from the first install
+        {
+            var current = Setting(DesktopKey, "Wallpaper");
+            var copy = "";
+            if (File.Exists(current))
+            {
+                var extension = Path.GetExtension(current);
+                copy = "previous-wallpaper" + (extension == "" || extension == ".json" ? ".jpg" : extension);
+                File.Copy(current, Path.Combine(AppDir, copy), true);
+            }
             Save(backup, new Previous
             {
-                wallpaper = Setting(DesktopKey, "Wallpaper"),
+                copy = copy,
+                wallpaper = current,
                 style = Setting(DesktopKey, "WallpaperStyle"),
                 tile = Setting(DesktopKey, "TileWallpaper"),
                 background = Setting(ColorsKey, "Background")
             });
+        }
         Activate();
     }
 
@@ -834,6 +911,24 @@ static class Planet
         if (!NoAgent) Activate();
     }
 
+    // The picture to put back: "" for a plain colour, null to leave the desktop as it is.
+    static string Restorable(Previous old)
+    {
+        if (old.wallpaper == "") return "";
+        var copy = string.IsNullOrEmpty(old.copy) ? null : Path.Combine(AppDir, old.copy);
+        if (copy == null || !File.Exists(copy)) return File.Exists(old.wallpaper) ? old.wallpaper : null;
+        if (File.Exists(old.wallpaper) && File.ReadAllBytes(old.wallpaper).SequenceEqual(File.ReadAllBytes(copy))) return old.wallpaper;
+        // the original changed or is gone: put our copy somewhere that outlives this folder
+        var themes = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes");
+        Directory.CreateDirectory(themes);
+        var kept = Path.Combine(themes, "PlanetWallpaper-" + old.copy);
+        File.Copy(copy, kept, true);
+        return kept;
+    }
+
+    // Set by Uninstall when the folder can only be removed after this program has ended.
+    static Action afterExit;
+
     static void Uninstall()
     {
         // only delete a folder that really is an installation
@@ -843,18 +938,21 @@ static class Planet
             Schtasks("/End /TN \"" + TaskName + "\"");
             Schtasks("/Delete /F /TN \"" + TaskName + "\"");
             var old = Read<Previous>(Path.Combine(AppDir, "previous-wallpaper.json"));
-            // an empty path means a plain colour; a missing file is left alone
-            if (old != null && (old.wallpaper == "" || File.Exists(old.wallpaper)))
-                SetDesktop(old.wallpaper, old.style, old.tile, old.background);
+            var picture = old == null ? null : Restorable(old);
+            if (picture != null) SetDesktop(picture, old.style, old.tile, old.background);
         }
         if (!real) return;
         Home = ExeDir;
         if (Path.GetFullPath(ExeDir).TrimEnd('\\').Equals(Path.GetFullPath(AppDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
         {
             // a program cannot delete its own folder while running, so leave that to a command that waits for us
-            var info = new ProcessStartInfo("cmd.exe", "/c ping -n 6 127.0.0.1 >nul & rmdir /s /q \"" + AppDir + "\"")
-            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
-            Process.Start(info);
+            afterExit = () =>
+            {
+                var system = Environment.SystemDirectory; // full paths: never run a look-alike from another folder
+                var command = "/d /c \"\"" + Path.Combine(system, "ping.exe") + "\" -n 6 127.0.0.1 >nul & rmdir /s /q \"" + AppDir + "\"\"";
+                Process.Start(new ProcessStartInfo(Path.Combine(system, "cmd.exe"), command)
+                { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = system });
+            };
             return;
         }
         for (int attempt = 1; ; attempt++)
@@ -876,8 +974,14 @@ static class Planet
         {
             Text = title, ClientSize = new Size(width, height), FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen,
-            Font = SystemFonts.MessageBoxFont, AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi
+            Font = SystemFonts.MessageBoxFont, AutoScaleMode = AutoScaleMode.None
         };
+    }
+
+    // The layout is written for 100% scaling; stretch it to the screen's. Call after adding the controls.
+    static void FitScreen(Form f)
+    {
+        using (var g = f.CreateGraphics()) f.Scale(new SizeF(g.DpiX / 96f, g.DpiY / 96f));
     }
 
     // Returns the index of the clicked button, or -1 if the window was closed.
@@ -898,6 +1002,7 @@ static class Planet
                 f.Controls.Add(b);
                 if (i == 0) f.AcceptButton = b;
             }
+            FitScreen(f);
             f.ShowDialog();
         }
         return answer;
@@ -920,6 +1025,7 @@ static class Planet
                 catch (Exception x) { failure = x; }
                 f.BeginInvoke((Action)(() => { done = true; f.Close(); }));
             }) { IsBackground = true }.Start();
+            FitScreen(f);
             f.ShowDialog();
         }
         return failure;
@@ -989,6 +1095,19 @@ static class Planet
             for (int i = 1; i < seen.Count; i++)
                 if (seen[i] == seen[i - 1]) { Console.Error.WriteLine("same twice in a row"); return 1; }
         }
+        var round = new State();
+        var shown = new HashSet<string>();
+        for (int i = 0; i < 7; i++) { Advance(round, all); shown.Add(round.current); }
+        SwitchCollection(round, true);
+        Advance(round, DeepSpace.Select(d => d.Id).ToList());
+        SwitchCollection(round, false);
+        for (int i = 7; i < all.Count; i++) { Advance(round, all); shown.Add(round.current); }
+        if (shown.Count != all.Count) { Console.Error.WriteLine("switching collections lost the round"); return 1; }
+        if (!SafeId("PIA03606") || !SafeId("carina_nebula") || SafeId("../x") || SafeId("a/b")) { Console.Error.WriteLine("picture ids"); return 1; }
+        var test = Encoding.UTF8.GetBytes("planet-wallpaper selftest");
+        var signature = Convert.FromBase64String(ReleaseKeyTest);
+        if (!SignedByMaintainer(test, signature) || SignedByMaintainer(test.Concat(new byte[] { 0 }).ToArray(), signature))
+        { Console.Error.WriteLine("release signature check"); return 1; }
         Console.WriteLine("selftest ok, version " + AppVersion);
         return 0;
     }
@@ -1004,6 +1123,7 @@ static class Planet
             switch (first)
             {
                 case "": RunApp(); return 0;
+                case "--version": Console.WriteLine(AppVersion); return 0;
                 case "--selftest": return SelfTest();
                 case "--run": return Tick(false, false);
                 case "--next": return Tick(true, false);
@@ -1038,6 +1158,10 @@ static class Planet
             Console.Error.WriteLine(e);
             if (first == "--run") Say(e.Message);
             return 1;
+        }
+        finally
+        {
+            if (afterExit != null) afterExit();
         }
     }
 }
