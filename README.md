@@ -1,6 +1,6 @@
 # Planet Wallpaper
 
-A macOS wallpaper that shows a different world every 2 hours, in random order, using real NASA photos.
+A wallpaper for macOS and Windows 11 that shows a different world every 2 hours, in random order, using real NASA photos.
 
 ![Saturn](docs/preview.jpg)
 
@@ -8,7 +8,7 @@ A macOS wallpaper that shows a different world every 2 hours, in random order, u
 - Once a week it may swap one world's picture for another photo from NASA's image library.
 - A small background task checks every 5 minutes. No menu bar icon, no admin rights.
 
-## Install
+## Install on a Mac
 
 Needs macOS 13 or later.
 
@@ -25,7 +25,19 @@ Open the app again to skip to the next world or to uninstall.
 With Apple's command line tools installed (`xcode-select --install`), run `bash install.sh` in this folder.
 `bash build-app.sh` makes the app zip for a release.
 
-## Use
+## Install on Windows 11
+
+1. Download `Planet-Wallpaper-Windows.zip` from the [Releases page](https://github.com/MrSiDD/planet-wallpaper/releases/latest) and unzip it.
+2. Open **Planet Wallpaper.exe**. It is not signed, so Windows may warn you: click **More info > Run anyway**.
+   PCs with **Smart App Control** turned on block unsigned programs, with no way around it for this one.
+3. Click **Install**.
+
+Open it again to skip to the next world or to uninstall. No admin rights needed. It lives in
+`%LOCALAPPDATA%\PlanetWallpaper` (with `log.txt`) and runs as the scheduled task "Planet Wallpaper (your name)".
+It updates itself like the Mac version. To build it yourself, run `powershell -ExecutionPolicy Bypass -File windows\build.ps1`;
+a build made that way calls itself version 0.0 and will move to the latest release.
+
+## Use on a Mac
 
 ```sh
 APP="$HOME/Library/Application Support/PlanetWallpaper"
@@ -33,10 +45,10 @@ APP="$HOME/Library/Application Support/PlanetWallpaper"
 "$APP/Planet Wallpaper Switcher" --fetch   # look for a new photo now
 ```
 
-After changing your main screen, uninstall and install again (or run `bash install.sh`) to redraw the pictures at its size.
+After changing your main screen, uninstall and install again (or run `bash install.sh`) to redraw the pictures at its size (on Windows too: uninstall and install again).
 Newly fetched photos are kept; delete `images/Name@ID.jpg` to go back to the original.
 
-## Uninstall
+## Uninstall on a Mac
 
 ```sh
 bash uninstall.sh

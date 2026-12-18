@@ -17,4 +17,16 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/Planet-Wallpaper.zip \
             --title "Planet Wallpaper ${GITHUB_REF_NAME#v}" \
-            --notes "Needs macOS 13 or later. Unzip, move the app to Applications and open it. It is not notarized: the first time, allow it with System Settings > Privacy & Security > Open Anyway."
+            --notes "Mac (macOS 13 or later): download Planet-Wallpaper.zip. Unzip, move the app to Applications and open it. It is not notarized: the first time, allow it with System Settings > Privacy & Security > Open Anyway. Windows 11: download Planet-Wallpaper-Windows.zip, unzip and open Planet Wallpaper.exe. If Windows warns you, choose More info > Run anyway."
+  # adds the Windows zip to the release made above
+  windows:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - run: git clone --depth 1 --branch "$env:GITHUB_REF_NAME" "https://github.com/$env:GITHUB_REPOSITORY.git" .
+      - run: |
+          $env:VERSION = $env:GITHUB_REF_NAME.TrimStart('v')
+          powershell -ExecutionPolicy Bypass -File windows/build.ps1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:GITHUB_REF_NAME" dist/Planet-Wallpaper-Windows.zip --repo "$env:GITHUB_REPOSITORY"

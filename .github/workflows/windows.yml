@@ -1,0 +1,19 @@
+# Builds and tries the Windows version.
+name: windows
+on:
+  push:
+    branches: [main, windows]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # plain git: actions/checkout failed on this SHA-256 repository
+      - run: git clone --depth 1 --branch "$env:GITHUB_REF_NAME" "https://github.com/$env:GITHUB_REPOSITORY.git" .
+      - run: powershell -ExecutionPolicy Bypass -File windows/test.ps1
