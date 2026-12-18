@@ -1,7 +1,18 @@
 import AppKit
 import CryptoKit
+import Security
 
 let appVersion = "dev" // build-app.sh puts the release number here
+if CommandLine.arguments.dropFirst() == ["--version"] { print(appVersion); exit(0) } // the updater asks a new program this
+
+// Updates must be signed with the maintainer's release key (sign-release.sh). This is its public half.
+let releaseKey = "MIIBigKCAYEA1V8PakZZJnnrM9scH+5U6P33HRM/Tw/AQNB/YodeFcbiyjjbSKRldiEMoSU0eDWOl+sF71tGwHFe3+yuVrbjWwE0oZQbSlPxVgai9WUpQy8sW/TOQtVXPhgllUgyKUwRbZPXsJjk7GuMBccTgK+Jwi0GJSMOdlIAHRWZVCGGZN6TDEMBrDrsTcSC+Heu5NZLVyQ++2PPIQvrfyllfeTif0GVeEQuFqRh1aYhfBllSQf3kONVbPVitQqpI7zLsxWWYujTjSVOvM/R946Cf7TTr5HK9Fe2GtI+xlrfxNT06CM0O8kKIUktw+PdQsfrrrelDEQErGYnP7KrdbdgND5y0ylVGWYGndDheYoTRGA/io/t1CdKj/j5sehtfwaXlHcIkXdYLksy2pKJYGjyaCHx55bnCVM1NZK3bomeNSiu24rDSlNhh6iDher+IAf/uBfn9YqIinPY/DbOYQX2NmiVnQ3lpKplY8eT7q3n9u8S7og06n+r3hD1Kp8gjedFGqkJAgMBAAE="
+let releaseKeyTest = "aj2jCWgQEsC6t8oJ7wplpPnft/IqFSZH2LmEXrwTlOKlAKuKBi4UDd1np9V73nqXxJXLX2YPRJOFKhE6Herkq/WjBLvy5Wzay9lIkxqdJqF/vpMbIVZZh9odmjCqEyOEAtKWYR+BV9gF5IcfR0VwfrlLJbBrFPwKWrj15xpY0D8EO/H9sFRu39iASjanly10Bo0ENWMir0/x+Dwjj9ZC4DsYBsJBSfQNSTXimS5eJ3K1FbL+chPFpFzLhLVfTm8eCTx6tioOH4p7OblROWGDG8eQJNt6JIB0RGgaRKef6E64wvKI+WdpVfwZfaxKZM4tYTlygQZohvfY6U7xc8VUd83K4XKrrrjG6r7ySel0JOw14HHI+HPrjs/lgIRKN47LunUE+tGYdIQbv0YeW8jVFZ8p3+3H+N3h31yk1c2iToGDAf2q0RoGSzAQrphcJo593bhbnAvMnhzl6qjdkIf/Fa5lG2yGR60/GiTa2WNbzDMBUPyRsv+UJA9e0lfpwU+2" // signature over "planet-wallpaper selftest"
+func signedByMaintainer(_ data: Data, _ signature: Data) -> Bool {
+  let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPublic] as CFDictionary
+  guard let der = Data(base64Encoded: releaseKey), let key = SecKeyCreateWithData(der as CFData, attributes, nil) else { return false }
+  return SecKeyVerifySignature(key, .rsaSignatureMessagePKCS1v15SHA256, data as CFData, signature as CFData, nil)
+}
 
 // Wallpapers are drawn at the main screen's pixel size (PLANET_SIZE=1920x1080 overrides it).
 let size: (Int, Int) = {
@@ -48,17 +59,109 @@ func compose(_ name: String, _ input: CGImage, crop: Bool) -> Data? {
   label.draw(at: NSPoint(x: Double(W) - 120 * unit - label.size().width, y: 200 * unit))
   return NSBitmapImageRep(cgImage: o.makeImage()!).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
 }
-func cg(_ data: Data) -> CGImage? { NSBitmapImageRep(data: data)?.cgImage }
+let maxPixels = 200_000_000
+func cg(_ data: Data) -> CGImage? {
+  // look at the size first: a small file can claim to be an enormous picture
+  guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+    let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+    let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int,
+    w > 0, h > 0, w <= maxPixels / h else { return nil }
+  return NSBitmapImageRep(data: data)?.cgImage
+}
 
 let worlds = ["Sun","Mercury","Venus","Earth","Moon","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Titan"]
 let banned = ["artist","concept","illustration","rendering","simulat","animation","map","diagram","annotat","graphic","montage","compar","collage","poster","transit","eclipse","false","infrared","ultraviolet","radar","topograph","projection","model","globe of","rover","spacecraft","launch","team","engineer","crater","surface","close-up","detail"]
 
+// ---- Deep space: hand-picked Hubble, Webb and Roman pictures, downloaded on this computer, never stored in the repository. ----
+// `trim` cuts that share off each side first, where a mosaic has ragged edges. Keep in step with windows/PlanetWallpaper.cs.
+struct Deep { let id, url, name, credit: String; let trim: Double }
+let deepSpace = [
+  Deep(id: "heic0406a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic0406a.jpg", name: "Hubble Ultra Deep Field · Hubble", credit: "NASA, ESA, S. Beckwith (STScI) and the HUDF Team", trim: 0),
+  Deep(id: "heic0506a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic0506a.jpg", name: "Whirlpool Galaxy · Hubble", credit: "NASA, ESA, S. Beckwith (STScI), The Hubble Heritage Team (STScI/AURA)", trim: 0),
+  Deep(id: "heic0601a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic0601a.jpg", name: "Orion Nebula · Hubble", credit: "NASA, ESA, M. Robberto (STScI/ESA), Hubble Orion Treasury Project Team", trim: 0),
+  Deep(id: "heic0602a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic0602a.jpg", name: "Pinwheel Galaxy · Hubble", credit: "European Space Agency & NASA", trim: 0),
+  Deep(id: "heic0707a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic0707a.jpg", name: "Carina Nebula · Hubble", credit: "NASA, ESA, N. Smith (UC Berkeley), The Hubble Heritage Team (STScI/AURA)", trim: 0),
+  Deep(id: "heic0910h", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic0910h.jpg", name: "Butterfly Nebula · Hubble", credit: "NASA, ESA and the Hubble SM4 ERO Team", trim: 0),
+  Deep(id: "heic1302a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic1302a.jpg", name: "Messier 106 · Hubble", credit: "NASA, ESA, the Hubble Heritage Team (STScI/AURA), R. Gendler; acknowledgment: J. GaBany", trim: 0),
+  Deep(id: "heic1501a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic1501a.jpg", name: "Pillars of Creation · Hubble", credit: "NASA, ESA/Hubble and the Hubble Heritage Team", trim: 0),
+  Deep(id: "heic1509a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/heic1509a.jpg", name: "Westerlund 2 · Hubble", credit: "NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), Westerlund 2 Science Team", trim: 0),
+  Deep(id: "opo0328a", url: "https://cdn.esahubble.org/archives/images/publicationjpg/opo0328a.jpg", name: "Sombrero Galaxy · Hubble", credit: "NASA/ESA and The Hubble Heritage Team (STScI/AURA)", trim: 0),
+  Deep(id: "weic2205a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2205a.jpg", name: "Cosmic Cliffs · Webb", credit: "NASA, ESA, CSA, STScI", trim: 0),
+  Deep(id: "weic2207b", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2207b.jpg", name: "Southern Ring Nebula · Webb", credit: "NASA, ESA, CSA, STScI, Webb ERO Production Team", trim: 0),
+  Deep(id: "weic2208a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2208a.jpg", name: "Stephan's Quintet · Webb", credit: "NASA, ESA, CSA, STScI", trim: 0),
+  Deep(id: "weic2209a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2209a.jpg", name: "SMACS 0723 · Webb", credit: "NASA, ESA, CSA, STScI", trim: 0),
+  Deep(id: "weic2211a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2211a.jpg", name: "Cartwheel Galaxy · Webb", credit: "NASA, ESA, CSA, STScI", trim: 0),
+  Deep(id: "weic2212a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2212a.jpg", name: "Tarantula Nebula · Webb", credit: "NASA, ESA, CSA, STScI", trim: 0),
+  Deep(id: "weic2316a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2316a.jpg", name: "Rho Ophiuchi · Webb", credit: "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI)", trim: 0),
+  Deep(id: "weic2330a", url: "https://cdn.esawebb.org/archives/images/publicationjpg/weic2330a.jpg", name: "Cassiopeia A · Webb", credit: "NASA, ESA, CSA, STScI, D. Milisavljevic, T. Temim, I. De Looze", trim: 0),
+  Deep(id: "roman-carina", url: "https://stsci-opo.org/STScI-01M8XXBV6589HK6PDE6W0Q163B.jpg", name: "Carina Nebula · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0.09),
+  Deep(id: "roman-orion", url: "https://stsci-opo.org/STScI-01M8YFKNC2ZEW1SD0AXWSVYMD4.jpg", name: "Orion Nebula · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0),
+  Deep(id: "roman-fornax", url: "https://stsci-opo.org/STScI-01M8Y2ZAZZD6E7TYB794ZE8H14.jpg", name: "Fornax A · Roman", credit: "NASA, STScI, Caltech/IPAC", trim: 0.16),
+  Deep(id: "roman-abell", url: "https://stsci-opo.org/STScI-01M8YEMK659BN4196TCBV7WECY.jpg", name: "Abell 3128 · Roman", credit: "NASA, Caltech/IPAC, STScI", trim: 0.16),
+]
+
+// Always covers the whole screen; what does not fit is cut off evenly on both sides.
+func composeDeep(_ d: Deep, _ input: CGImage) -> Data? {
+  let cut = CGRect(x: Double(input.width) * d.trim, y: Double(input.height) * d.trim,
+    width: Double(input.width) * (1 - 2 * d.trim), height: Double(input.height) * (1 - 2 * d.trim))
+  guard let im = d.trim > 0 ? input.cropping(to: cut) : input else { return nil }
+  let s = max(Double(W) / Double(im.width), Double(H) / Double(im.height))
+  let dw = Double(im.width) * s, dh = Double(im.height) * s
+  let o = ctx(W, H); o.interpolationQuality = .high
+  o.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1)); o.fill(CGRect(x: 0, y: 0, width: W, height: H))
+  o.draw(im, in: CGRect(x: (Double(W) - dw) / 2, y: (Double(H) - dh) / 2, width: dw, height: dh))
+  NSGraphicsContext.current = NSGraphicsContext(cgContext: o, flipped: false)
+  let shadow = NSShadow(); shadow.shadowColor = NSColor(white: 0, alpha: 0.9); shadow.shadowBlurRadius = 8 * unit; shadow.shadowOffset = .zero
+  for (text, size, alpha, kern, y) in [(d.name.uppercased(), 30.0, 0.8, 8.0, 195.0), (d.credit, 18.0, 0.6, 1.0, 160.0)] {
+    let line = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size * unit, weight: .light), .foregroundColor: NSColor(white: 1, alpha: alpha), .kern: kern * unit, .shadow: shadow])
+    line.draw(at: NSPoint(x: Double(W) - 120 * unit - line.size().width, y: y * unit))
+  }
+  return NSBitmapImageRep(cgImage: o.makeImage()!).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
+}
+
+// Downloads and draws whatever is not in `folder` yet. A picture that fails is tried again another day.
+func downloadDeep(_ folder: URL, _ progress: (String) -> Void) {
+  try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  let missing = deepSpace.filter { !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.id + ".jpg").path) }
+  for (i, d) in missing.enumerated() {
+    progress("Downloading \(d.name) (\(i + 1) of \(missing.count))")
+    autoreleasepool {
+      guard let data = get(d.url), let photo = cg(data), let out = composeDeep(d, photo) else { return progress("Could not get \(d.name).") }
+      try? out.write(to: folder.appendingPathComponent(d.id + ".jpg"), options: .atomic)
+    }
+  }
+}
+
+let maxDownload = 200 * 1024 * 1024
+final class Download: NSObject, URLSessionDataDelegate {
+  var data = Data(), ok = false
+  let done = DispatchSemaphore(value: 0)
+  func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    ok = (response as? HTTPURLResponse)?.statusCode == 200
+    completionHandler(ok ? .allow : .cancel)
+  }
+  func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive part: Data) {
+    data.append(part)
+    if data.count > maxDownload { ok = false; dataTask.cancel() }
+  }
+  func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    if error != nil { ok = false }
+    done.signal()
+  }
+}
 func get(_ url: String) -> Data? {
-  guard let u = URL(string: url) else { return nil }
-  let done = DispatchSemaphore(value: 0); var result: Data?
-  URLSession.shared.dataTask(with: URLRequest(url: u, timeoutInterval: 40)) { d, r, _ in
-    if (r as? HTTPURLResponse)?.statusCode == 200 { result = d }; done.signal() }.resume()
-  done.wait(); return result
+  guard let u = URL(string: url), u.scheme == "https" else { return nil }
+  let download = Download()
+  let session = URLSession(configuration: .default, delegate: download, delegateQueue: nil)
+  defer { session.finishTasksAndInvalidate() }
+  session.dataTask(with: URLRequest(url: u, timeoutInterval: 40)).resume()
+  download.done.wait()
+  return download.ok ? download.data : nil
+}
+
+// A picture's id from NASA becomes part of an address and a file name, so it may not hold a path.
+func safeId(_ id: String) -> Bool {
+  !id.isEmpty && !id.contains("..") && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || " ._-~()".contains($0)) }
 }
 
 // Is this a whole world on a black sky? A full disc fills about 79% of its bounding box.
@@ -86,7 +189,7 @@ func findNew(_ name: String, seen: inout [String]) -> (String, Data)? {
   var tries = 0
   for item in items.shuffled() {
     guard let info = (item["data"] as? [[String: Any]])?.first, let id = info["nasa_id"] as? String,
-      let title = (info["title"] as? String)?.lowercased(), !seen.contains(id) else { continue }
+      let title = (info["title"] as? String)?.lowercased(), safeId(id), !seen.contains(id) else { continue }
     let words = title.split { !$0.isLetter }.map(String.init)
     if !words.contains(name.lowercased()) || banned.contains(where: title.contains) { continue }
     let about = ((info["description"] as? String) ?? "").lowercased()
@@ -107,9 +210,18 @@ let interval: TimeInterval = 2 * 60 * 60
 let fm = FileManager.default
 let home = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
 let images = home.appendingPathComponent("images")
+let deepImages = home.appendingPathComponent("deep")
 let stateFile = home.appendingPathComponent("state.json")
 
-struct State: Codable { var current = ""; var remaining: [String] = []; var changed = Date.distantPast; var fetched: Date? = nil; var seen: [String]? = nil }
+struct State: Codable { var current = ""; var remaining: [String] = []; var changed = Date.distantPast; var fetched: Date? = nil; var seen: [String]? = nil; var mode: String? = nil; var other: [String]? = nil }
+
+// Each collection keeps its own round: `remaining` is the shown one's, `other` waits for its turn.
+func switchCollection(_ s: inout State, deep: Bool) {
+  let mode: String? = deep ? "deep" : nil
+  if mode == s.mode { return }
+  let waiting = s.other ?? []
+  s.other = s.remaining; s.remaining = waiting; s.mode = mode
+}
 
 func advance(_ s: inout State, _ all: [String]) {
   s.remaining = s.remaining.filter(all.contains)
@@ -135,6 +247,9 @@ func selfUpdate(_ home: URL) throws -> String? {
   else { throw Problem(errorDescription: "Could not ask GitHub for the latest release.") }
   let version = String(tag.drop(while: { $0 == "v" }))
   if !newer(version, than: appVersion) { return nil }
+  guard let signed = assets.first(where: { $0["name"] as? String == "Planet-Wallpaper.zip.sig" }),
+    let signatureLink = signed["browser_download_url"] as? String, let signature = get(signatureLink)
+  else { throw Problem(errorDescription: "Version \(version) is not signed. Not installing it.") }
   guard let asset = assets.first(where: { $0["name"] as? String == "Planet-Wallpaper.zip" }),
     let link = asset["browser_download_url"] as? String, let digest = asset["digest"] as? String,
     let zip = get(link)
@@ -142,6 +257,7 @@ func selfUpdate(_ home: URL) throws -> String? {
   if digest != "sha256:" + SHA256.hash(data: zip).map({ String(format: "%02x", $0) }).joined() {
     throw Problem(errorDescription: "The download of \(version) is damaged.")
   }
+  if !signedByMaintainer(zip, signature) { throw Problem(errorDescription: "Version \(version) has a wrong signature. Not installing it.") }
   let tmp = fm.temporaryDirectory.appendingPathComponent("planet-update-" + UUID().uuidString)
   try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
   defer { try? fm.removeItem(at: tmp) }
@@ -161,6 +277,8 @@ func selfUpdate(_ home: URL) throws -> String? {
   if try run("/usr/bin/codesign", ["--force", "--sign", "-", next.path]) != 0 || run(next.path, ["--selftest"]) != 0 {
     throw Problem(errorDescription: "Version \(version) does not run on this Mac.")
   }
+  // a signed but older download must not be passed off as a newer one
+  if try output(next.path, ["--version"]) != version { throw Problem(errorDescription: "The download is not version \(version). Not installing it.") }
   if rename(next.path, home.appendingPathComponent(programName).path) != 0 {
     throw Problem(errorDescription: "Could not replace the program.")
   }
@@ -182,6 +300,13 @@ struct Problem: LocalizedError { let errorDescription: String? }
 @discardableResult func run(_ tool: String, _ arguments: [String]) throws -> Int32 {
   let p = Process(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = arguments
   try p.run(); p.waitUntilExit(); return p.terminationStatus
+}
+
+func output(_ tool: String, _ arguments: [String]) throws -> String {
+  let p = Process(), pipe = Pipe(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = arguments; p.standardOutput = pipe
+  try p.run()
+  let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+  return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 func copyProgram() throws {
@@ -212,6 +337,7 @@ func install(_ progress: (String) -> Void) throws {
   try copyProgram()
   let program = appDir.appendingPathComponent(programName).path
   if try run(program, ["--build", tmp.path]) != 0 { throw Problem(errorDescription: "Could not draw the wallpapers.") }
+  downloadDeep(appDir.appendingPathComponent("deep"), progress)
   if noAgent { return }
   let store = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/com.apple.wallpaper/Store/Index.plist")
   try? fm.copyItem(at: store, to: appDir.appendingPathComponent("previous-wallpaper-backup.plist")) // kept from the first install
@@ -260,7 +386,8 @@ func ask(_ title: String, _ text: String, _ buttons: [String]) -> Int {
   return a.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
 }
 
-func installWithWindow() {
+// Runs slow work behind a small window with a progress bar. Returns what went wrong, if anything.
+func withWindow(_ work: @escaping (@escaping (String) -> Void) throws -> Void) -> Error? {
   let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 90), styleMask: [.titled], backing: .buffered, defer: false)
   window.title = "Planet Wallpaper"
   let label = NSTextField(labelWithString: "Starting…"); label.frame = NSRect(x: 20, y: 48, width: 380, height: 20)
@@ -269,15 +396,20 @@ func installWithWindow() {
   window.contentView!.addSubview(label); window.contentView!.addSubview(bar); window.center()
   var failure: Error?
   DispatchQueue.global().async {
-    do { try install { text in RunLoop.main.perform(inModes: [.common]) { label.stringValue = text } } }
+    do { try work { text in RunLoop.main.perform(inModes: [.common]) { label.stringValue = text } } }
     catch { failure = error }
     RunLoop.main.perform(inModes: [.common]) { NSApp.stopModal() }
   }
   NSApp.activate(ignoringOtherApps: true)
   NSApp.runModal(for: window)
   window.orderOut(nil)
+  return failure
+}
+
+func installWithWindow() {
+  let failure = withWindow { try install($0) }
   if let failure { _ = ask("Installation did not finish", failure.localizedDescription, ["OK"]) }
-  else { _ = ask("Your planets are installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", ["OK"]) }
+  else { _ = ask("Planet Wallpaper is installed", "The first one appears in a few seconds, then a new one every 2 hours. Open this app again to skip ahead or uninstall.", ["OK"]) }
 }
 
 func runApp() {
@@ -285,17 +417,25 @@ func runApp() {
   let program = appDir.appendingPathComponent(programName)
   let has = { (name: String) in FileManager.default.fileExists(atPath: appDir.appendingPathComponent(name).path) }
   if !FileManager.default.fileExists(atPath: agentFile.path) || !(has(programName) || has("switcher")) {
-    if ask("Install Planet Wallpaper?", "A different world as your wallpaper every 2 hours. It downloads about 25 MB of photos from NASA and runs quietly in the background.", ["Install", "Cancel"]) == 0 {
+    if ask("Install Planet Wallpaper?", "A different world as your wallpaper every 2 hours. It downloads about 100 MB of pictures from NASA and ESA and runs quietly in the background.", ["Install", "Cancel"]) == 0 {
       installWithWindow()
     }
     return
   }
   do { try upgradeIfOlder() } catch { _ = ask("Could not update", error.localizedDescription, ["OK"]) }
   let installed = (try? String(contentsOf: appDir.appendingPathComponent("version"), encoding: .utf8)) ?? appVersion
-  switch ask("Planet Wallpaper is running", "A new world appears every 2 hours. Version \(installed), updated automatically.", ["Next World", "Close", "Uninstall"]) {
+  let saved = (try? Data(contentsOf: appDir.appendingPathComponent("state.json"))).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
+  let deep = saved?.mode == "deep"
+  switch ask("Planet Wallpaper is running", "Showing \(deep ? "deep space" : "the solar system"), a new picture every 2 hours. Version \(installed), updated automatically.", ["Next Picture", deep ? "Show Solar System" : "Show Deep Space", "Close", "Uninstall"]) {
   case 0:
     do { try run(program.path, ["--next"]) } catch { _ = ask("Could not change the wallpaper", error.localizedDescription, ["OK"]) }
-  case 2:
+  case 1:
+    let failure = withWindow { progress in
+      if !deep { downloadDeep(appDir.appendingPathComponent("deep"), progress) } // normally there since the installation
+      if try run(program.path, [deep ? "--planets" : "--deep"]) != 0 { throw Problem(errorDescription: "Check your internet connection and try again.") }
+    }
+    if let failure { _ = ask("Could not switch", failure.localizedDescription, ["OK"]) }
+  case 3:
     if ask("Uninstall Planet Wallpaper?", "This removes the background task and its pictures.", ["Uninstall", "Cancel"]) == 0 {
       do { try uninstall(); _ = ask("Removed", "Pick a new wallpaper in System Settings > Wallpaper. You can now move the app to the Trash.", ["OK"]) }
       catch { _ = ask("Could not uninstall", error.localizedDescription, ["OK"]) }
@@ -317,6 +457,29 @@ if Bundle.main.bundlePath.hasSuffix(".app") {
 
 let args = CommandLine.arguments
 func say(_ s: String) { print("\(Date()): \(s)"); fflush(stdout) }
+if args.contains("--selftest") {
+  for _ in 0..<2000 {
+    var s = State(), seen: [String] = []
+    for _ in 0..<worlds.count * 3 { advance(&s, worlds); seen.append(s.current) }
+    for r in 0..<3 { precondition(Set(seen[r*worlds.count..<(r+1)*worlds.count]).count == worlds.count, "repeat inside a round") }
+    for i in 1..<seen.count { precondition(seen[i] != seen[i-1], "same twice in a row") }
+  }
+  var s = State(), shown = Set<String>()
+  for _ in 0..<7 { advance(&s, worlds); shown.insert(s.current) }
+  switchCollection(&s, deep: true); advance(&s, deepSpace.map(\.id)); switchCollection(&s, deep: false)
+  for _ in 0..<worlds.count - 7 { advance(&s, worlds); shown.insert(s.current) }
+  precondition(shown.count == worlds.count, "switching collections lost the round")
+  precondition(safeId("PIA03606") && safeId("carina_nebula") && !safeId("../x") && !safeId("a/b"), "picture ids")
+  let test = Data("planet-wallpaper selftest".utf8), signature = Data(base64Encoded: releaseKeyTest)!
+  precondition(signedByMaintainer(test, signature) && !signedByMaintainer(test + [0], signature), "release signature check")
+  // a tall white picture must still cover the whole screen
+  let white = ctx(100, 300); white.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); white.fill(CGRect(x: 0, y: 0, width: 100, height: 300))
+  let drawn = NSBitmapImageRep(data: composeDeep(Deep(id: "t", url: "", name: "t", credit: "t", trim: 0), white.makeImage()!)!)!
+  for (x, y) in [(1, 1), (W - 2, 1), (1, H - 2), (W - 2, H - 2)] {
+    precondition(drawn.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!.redComponent > 0.9, "deep space picture leaves a bar")
+  }
+  print("selftest ok"); exit(0)
+}
 if args.contains("--update") {
   do { say(try selfUpdate(home).map { "updated to \($0)" } ?? "up to date (\(appVersion))") }
   catch { say(error.localizedDescription); exit(1) }
@@ -341,29 +504,30 @@ if args.contains("--trial") { // writes what the weekly search would accept, wit
 // "Saturn.jpg" is the original; "Saturn@<id>.jpg" is a newer photo that takes its place.
 func files() -> [String] { ((try? fm.contentsOfDirectory(atPath: images.path)) ?? []).filter { $0.hasSuffix(".jpg") } }
 func file(_ world: String) -> String { files().first { $0.hasPrefix(world + "@") } ?? world + ".jpg" }
-let all = worlds.filter { fm.fileExists(atPath: images.appendingPathComponent(file($0)).path) }
+let planets = worlds.filter { fm.fileExists(atPath: images.appendingPathComponent(file($0)).path) }
+func deepReady() -> [String] { deepSpace.map(\.id).filter { fm.fileExists(atPath: deepImages.appendingPathComponent($0 + ".jpg").path) } }
+func savedState() -> State { (try? JSONDecoder().decode(State.self, from: Data(contentsOf: stateFile))) ?? State() }
+func saveState(_ s: State) { try! JSONEncoder().encode(s).write(to: stateFile, options: .atomic) }
+if args.contains("--deep") {
+  if deepReady().isEmpty { downloadDeep(deepImages, say) }
+  if deepReady().isEmpty { fputs("no deep space pictures could be downloaded\n", stderr); exit(1) }
+}
+var state = savedState()
+let switching = args.contains("--deep") || args.contains("--planets")
+if switching { switchCollection(&state, deep: args.contains("--deep")) }
+let deep = state.mode == "deep" && !deepReady().isEmpty
+let all = deep ? deepReady() : planets
 guard !all.isEmpty else { fputs("no images in \(images.path)\n", stderr); exit(1) }
 
-if CommandLine.arguments.contains("--selftest") {
-  for _ in 0..<2000 {
-    var s = State(), seen: [String] = []
-    for _ in 0..<all.count * 3 { advance(&s, all); seen.append(s.current) }
-    for r in 0..<3 { precondition(Set(seen[r*all.count..<(r+1)*all.count]).count == all.count, "repeat inside a round") }
-    for i in 1..<seen.count { precondition(seen[i] != seen[i-1], "same twice in a row") }
-  }
-  print("selftest ok, \(all.count) images"); exit(0)
-}
-
-var state = (try? JSONDecoder().decode(State.self, from: Data(contentsOf: stateFile))) ?? State()
 let age = Date().timeIntervalSince(state.changed)
-if CommandLine.arguments.contains("--next") || age >= interval || age < 0 || !all.contains(state.current) {
+if CommandLine.arguments.contains("--next") || switching || age >= interval || age < 0 || !all.contains(state.current) {
   advance(&state, all)
   state.changed = Date()
-  try! JSONEncoder().encode(state).write(to: stateFile, options: .atomic)
+  saveState(state)
   say(state.current)
 }
 // Applied on every run, so other desktops and newly plugged-in screens catch up.
-let url = images.appendingPathComponent(file(state.current))
+let url = deep ? deepImages.appendingPathComponent(state.current + ".jpg") : images.appendingPathComponent(file(state.current))
 var failed = false
 for screen in NSScreen.screens where NSWorkspace.shared.desktopImageURL(for: screen)?.path != url.path {
   do {
@@ -377,7 +541,7 @@ for screen in NSScreen.screens where NSWorkspace.shared.desktopImageURL(for: scr
 if state.fetched == nil { state.fetched = Date(); try! JSONEncoder().encode(state).write(to: stateFile, options: .atomic) }
 if args.contains("--fetch") || Date().timeIntervalSince(state.fetched!) >= 7 * 24 * 60 * 60 {
   var seen = state.seen ?? ["PIA26681","PIA15162","PIA23791","PIA18033","PIA00405","PIA00407","PIA02873","PIA11141","PIA18182","PIA01492","PIA19952","PIA06230"]
-  for n in all.filter({ $0 != state.current }).shuffled() {
+  for n in planets.filter({ $0 != state.current }).shuffled() {
     guard let (id, data) = findNew(n, seen: &seen) else { continue }
     let old = files().filter { $0.hasPrefix(n + "@") }
     if (try? data.write(to: images.appendingPathComponent("\(n)@\(id).jpg"), options: .atomic)) != nil {
@@ -387,8 +551,17 @@ if args.contains("--fetch") || Date().timeIntervalSince(state.fetched!) >= 7 * 2
     state.fetched = Date()
     break
   }
-  state.seen = seen
-  try! JSONEncoder().encode(state).write(to: stateFile, options: .atomic)
+  var latest = savedState() // the picture or the collection may have changed while we were downloading
+  latest.fetched = state.fetched; latest.seen = seen
+  saveState(latest)
+}
+// Once a day, get deep space pictures that are still missing (after an update, or a failed download).
+let topUp = home.appendingPathComponent("last-deep-download")
+let lastTopUp = (try? fm.attributesOfItem(atPath: topUp.path))?[.modificationDate] as? Date
+if deepReady().count < deepSpace.count && !args.contains("--next") && !switching
+  && lastTopUp.map({ Date().timeIntervalSince($0) >= 24 * 60 * 60 }) ?? true {
+  fm.createFile(atPath: topUp.path, contents: nil)
+  downloadDeep(deepImages, say)
 }
 // Once a day, look for a new version. It takes over at the next run.
 let checked = home.appendingPathComponent("last-update-check")
